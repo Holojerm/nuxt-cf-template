@@ -4,7 +4,8 @@
 # Workers Builds runs inside the Cloudflare account its GitHub app installation
 # is linked to, and one installation links to one account. A fork in any other
 # account gets the two Workers Builds triggers here instead, on the Mac mini's
-# runner while it is up (pick-runner.yml):
+# runner. A job waits for the mini while it is offline; only a pull request
+# from a fork runs on ubuntu-latest, since fork code never runs on the mini.
 #
 #   gate    every pull request, merge-queue drafts included: `bun run ci`, the
 #           check the non-production branch trigger gave. Required check `gate`.
@@ -33,17 +34,9 @@ permissions:
   contents: read
 
 jobs:
-  route:
-    if: ${{ vars.DEPLOY_FROM_ACTIONS == 'true' }}
-    uses: ./.github/workflows/pick-runner.yml
-    with:
-      label: mini
-      trusted: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) }}
-
   gate:
-    needs: route
-    if: ${{ github.event_name == 'pull_request' }}
-    runs-on: ${{ fromJSON(needs.route.outputs.runner || '"ubuntu-latest"') }}
+    if: ${{ vars.DEPLOY_FROM_ACTIONS == 'true' && github.event_name == 'pull_request' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","ARM64","mini"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     # A second push to the same branch makes the first run irrelevant.
     concurrency:
@@ -74,9 +67,8 @@ jobs:
       - run: bun run ci
 
   deploy:
-    needs: route
-    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-    runs-on: ${{ fromJSON(needs.route.outputs.runner || '"ubuntu-latest"') }}
+    if: ${{ vars.DEPLOY_FROM_ACTIONS == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ${{ fromJSON('["self-hosted","linux","ARM64","mini"]') }}
     # The token lives in this environment, which only main may deploy to, so a
     # run on any other branch never sees it.
     environment: production
