@@ -199,8 +199,9 @@ interactive install prompt that dies in `postinstall`. Workers Builds reads `.no
 
 Workers Builds can only build in the Cloudflare account that the GitHub app installation is linked
 to, and one installation links to one account. A fork whose Worker lives in another account runs the
-same two triggers from `.github/workflows/deploy.yml`, on the owner's Mac mini runner when it is up
-and on `ubuntu-latest` otherwise: `gate` runs `bun run ci` on every pull request, and `deploy` runs on
+same two triggers from `.github/workflows/deploy.yml` on the owner's Mac mini runner (a job waits
+while it is offline; only fork pull requests run on `ubuntu-latest`): `gate` runs `bun run ci` on
+every pull request, and `deploy` runs on
 every push to `main` (typecheck and build, `bun run deploy:ci`, then the `mcp/` worker's `deploy:ci`).
 A manual run (Actions › Deploy › Run workflow, on `main`) redeploys without a commit. To switch it on:
 
