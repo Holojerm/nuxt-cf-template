@@ -18,18 +18,21 @@ anything red go to the owner.
 
 ## Instructions
 
-1. List open PRs by Dependabot: `gh pr list --author app/dependabot --state open --json number,title,headRefName,files`.
-   If there are none, journal a no-op and stop.
+1. List open PRs by Dependabot:
+   `gh api 'repos/<owner>/<repo>/pulls?state=open&per_page=100' --jq '.[] | select(.user.login == "dependabot[bot]") | {number, title, head: .head.ref, sha: .head.sha, base: .base.ref}'`,
+   and each one's files with `gh api 'repos/<owner>/<repo>/pulls/<n>/files?per_page=100' --jq '.[].filename'`
+   (REST throughout: `_shared.md` › GitHub from the shell). If there are none, journal a no-op and stop.
 2. For each PR, merge it only when all of these hold. Otherwise skip it with a reason.
    - The update is minor or patch. A grouped `minor-and-patch` PR qualifies. A single-package
      PR qualifies when its title's version change keeps the major number, or for `0.x` keeps
      the minor number. Dependabot cannot be trusted to label this, so read the title.
    - It changes only `package.json`, `bun.lock`, and `.github/workflows/*.yml` (action
      version bumps), and nothing else.
-   - Every check on its head commit is `success`. Use `gh pr checks <n>`; a check still
-     pending means come back next run.
-   - It has no merge conflict, and its base is the default branch.
-3. Queue it with `gh pr comment <n> --body "@mergifyio queue"`, at tier 2 only (`_shared.md` ›
+   - Every check on its head commit is `success`. Read them as `_shared.md` › GitHub from the
+     shell shows (check runs and commit statuses); a check still pending means come back next run.
+   - It has no merge conflict (`gh api repos/<owner>/<repo>/pulls/<n> --jq .mergeable` is
+     `true`; `null` means come back next run), and its base is the default branch.
+3. Queue it with `gh api repos/<owner>/<repo>/issues/<n>/comments -f body='@mergifyio queue' --jq .id`, at tier 2 only (`_shared.md` ›
    Autonomy tiers); Mergify merges it once its checks pass on top of main. Without the grant, comment `ready to merge: all checks green, minor/patch only` and leave it.
 4. **A red check.** Read the failing log. If the cause is unrelated to the update, re-run the
    check once with `gh run rerun --failed`. If it fails again, or the failure is caused by the

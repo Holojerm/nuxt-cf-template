@@ -2,7 +2,7 @@
 events: [issues.opened, issues.reopened] # GitHub events that start a run
 schedule: "0 11 * * 1" # weekly sweep for comments and missed events
 gate: |
-  Run `gh issue list --state open --limit 20 --search "updated:>=$(date -u -d '8 days ago' +%F) -label:growth-bet -label:growth-idea -label:decision" --json number --jq '.[].number'`. Empty output means nothing to do.
+  Run `gh api -X GET search/issues -f q="repo:<owner>/<repo> is:issue is:open updated:>=$(date -u -d '8 days ago' +%F) -label:growth-bet -label:growth-idea -label:decision" -f per_page=20 --jq '.items[].number'`, with this repo written out. Empty output means nothing to do. (REST: `gh issue list` is GraphQL, which routine sessions refuse; `_shared.md` › GitHub from the shell.)
 model: sonnet
 connectors: [github]
 enabled: false

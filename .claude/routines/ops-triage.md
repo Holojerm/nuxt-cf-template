@@ -84,9 +84,12 @@ a configuration gap: journal it and do not retry.
      3. meet that row's done-bar;
      4. run `bun run ci`;
      5. open the PR, titled `ops-triage: <subject> — <cause>`;
-     6. wait with `gh pr checks <n> --watch --fail-fast`, and queue it with
-        `gh pr comment <n> --body "@mergifyio queue"` only when every check is green and the
-        diff still meets the row; Mergify merges it on top of main.
+     6. wait for its checks, reading them every 5 minutes for up to 40 as `_shared.md` › GitHub
+        from the shell shows (`gh pr checks --watch` is GraphQL, which routine sessions refuse;
+        still running after 40 minutes, journal it and leave the PR open), and queue it with
+        `gh api repos/<owner>/<repo>/issues/<n>/comments -f body='@mergifyio queue' --jq .id`
+        only when every check is green and the diff still meets the row; Mergify merges it on
+        top of main.
 
      If a check fails, make one fix attempt. If it fails again, leave the PR open, label it
      `needs-owner`, and escalate.
