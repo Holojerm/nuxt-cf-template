@@ -1,7 +1,7 @@
 ---
 schedule: "0 12 * * *"
 gate: |
-  Run `gh issue list --state open --label bug --limit 20 --search "-label:needs-owner -label:needs-more-info -linked:pr" --json number --jq '.[].number'`. Empty output means nothing to do.
+  Run `gh api -X GET search/issues -f q='repo:<owner>/<repo> is:issue is:open label:bug -label:needs-owner -label:needs-more-info -linked:pr' -f per_page=20 --jq '.items[].number'`, with this repo written out. Empty output means nothing to do. (REST: `gh issue list` is GraphQL, which routine sessions refuse; `_shared.md` › GitHub from the shell.)
 model: opus
 connectors: [github]
 tier: 2
