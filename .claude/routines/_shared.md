@@ -314,15 +314,25 @@ the GitHub connector (update the pull request with `draft: false`).
 
 ## Bot commands
 
-Mergify acts only on a PR comment in its exact form: `@mergifyio queue`, `@mergifyio requeue` or
-`@mergifyio refresh`, alone in the comment body. `mergifyio` is a bot, not a person, so any rule
-against @-mentioning people does not apply to it: never insert `·`, zero-width characters,
-backticks or anything else into the command. Mergify ignores a garbled command without saying so
-(woolholm#147 sat dequeued for two days after two requeues posted as `·@·m·ergifyio r·equeue`,
-2026-11-21). After posting, read the comment back
-(`gh api repos/<owner>/<repo>/issues/comments/<id> --jq .body`; the id is what the comment call
-in › GitHub from the shell prints) and post it again if it differs. Journal a requeue only once the comment
-reads exactly right.
+Never post a bot command (`@mergifyio queue`, `@mergifyio requeue`, `@mergifyio refresh` or any
+other). The cloud environment routines run in passes every comment Claude posts through a GitHub
+safety filter that rewrites a bot command (it inserts `·` characters and appends a note), and
+Mergify ignores a garbled command without saying so. Posting it again is rewritten the same way
+(woolholm#147 sat dequeued for two days after two requeues, 2026-11-21; frontier-terminal#805's
+queue comment never reached Mergify, 2026-12-01).
+
+Routines move a PR into the merge queue without one:
+
+| To | Do | Who |
+| --- | --- | --- |
+| Queue an ops-triage PR | label it `ops-triage:mechanical` | `ops-triage.md` step 5, only |
+| Queue a Dependabot PR | label it `dependency-merge:approved` | `dependency-merge.md` step 3, only |
+| Requeue a PR the queue dropped | push one empty `ci: requeue` commit to its branch | `pr-shepherd.md` step 3, only |
+
+Any other PR of the owner's queues itself. `.mergify.yml` › `auto_merge_conditions` turns each
+label into a queue entry, so the label is the safety gate: only the routine named above ever
+applies it, and only once its own checks pass. A PR that needs a queue command no row covers
+goes to the owner: label it `needs-owner` and escalate.
 
 ## Escalation
 

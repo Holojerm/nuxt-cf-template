@@ -86,13 +86,16 @@ a configuration gap: journal it and do not retry.
      5. open the PR, titled `ops-triage: <subject> — <cause>`;
      6. wait for its checks, reading them every 5 minutes for up to 40 as `_shared.md` › GitHub
         from the shell shows (`gh pr checks --watch` is GraphQL, which routine sessions refuse;
-        still running after 40 minutes, journal it and leave the PR open), and queue it with
-        `gh api repos/<owner>/<repo>/issues/<n>/comments -f body='@mergifyio queue' --jq .id`
-        only when every check is green and the diff still meets the row; Mergify merges it on
-        top of main.
+        still running after 40 minutes, journal it and leave the PR open). Only when every check
+        is green and the diff still meets the row, label it with
+        `gh api -X POST repos/<owner>/<repo>/issues/<n>/labels -f 'labels[]=ops-triage:mechanical'`.
+        The label is what queues it (`_shared.md` › Bot commands): `.mergify.yml` auto-queues an
+        `ops-triage:` PR that carries it, has no `needs-owner`, and touches no CI, config,
+        dependency, migration or routine file. Mergify merges it on top of main.
 
      If a check fails, make one fix attempt. If it fails again, leave the PR open, label it
-     `needs-owner`, and escalate.
+     `needs-owner`, and escalate. Never push to a PR that carries `ops-triage:mechanical`
+     without removing the label first: a push re-queues a labelled PR before its checks rerun.
    - **It matches a row, but you have no grant.** Do the same work and leave the PR open
      (tier 1).
    - **A code failure that matches no row** (for example `server_error` on a route). Open
@@ -108,14 +111,14 @@ a configuration gap: journal it and do not retry.
    At most two PRs per run. If more groups qualify, fix the two with the most events, and turn
    the rest into issues.
 
-6. Journal every group with its outcome: `fixed (#PR, queued)`, `PR open`, `issue #n`,
+6. Journal every group with its outcome: `fixed (#PR, labelled to queue)`, `PR open`, `issue #n`,
    `recovered`, or `transient`. Also journal the deploy check's result.
 
 ## Hard limits for this routine
 
-- Queue only a PR this run opened, under a Mechanical fixes row, at tier 2, with every check
-  green. Never merge directly, never use `--admin`, never enable GitHub auto-merge, and never
-  queue someone else's PR.
+- Label `ops-triage:mechanical` only a PR this run opened, under a Mechanical fixes row, at
+  tier 2, with every check green. Never merge directly, never use `--admin`, never enable
+  GitHub auto-merge, and never label or queue someone else's PR.
 - The only outbound call besides GitHub is the deploy hook POST in step 3. Never write to the
   Worker.
 - Never edit `.github/`, `wrangler.toml`, `nuxt.config.ts`, `AGENTS.md` or `.claude/`, and

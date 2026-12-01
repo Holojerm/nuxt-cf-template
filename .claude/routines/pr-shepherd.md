@@ -72,8 +72,13 @@ writes code and never merges.
        line, label the PR `needs-owner`, and escalate. Do not fix it.
    - **Every check is green and it is not in the queue.** If its title starts with
      `ops-triage:`, leave it: that routine left it open on purpose. Otherwise, when the last
-     Mergify comment says it left the queue, comment `@mergifyio requeue`. When Mergify never
-     commented, the repo's auto-queue is not matching it: escalate once, with the PR number.
+     Mergify comment says it left the queue, requeue it by pushing one empty commit to its
+     branch: `git commit --allow-empty -m "ci: requeue (<why it left the queue>)"`. A push is
+     what puts an auto-queued PR back (`.mergify.yml`); a `@mergifyio requeue` comment never
+     reaches Mergify (`_shared.md` › Bot commands). Never requeue a head whose newest commit
+     is already a `ci: requeue` commit: it left the queue again, so escalate. When Mergify
+     never commented, the repo's auto-queue is not matching it: escalate once, with the PR
+     number.
    - **It has a merge conflict** (`gh api "repos/$repo/pulls/<n>" --jq .mergeable` is `false`). Comment once that it needs a rebase and label it
      `needs-owner`.
    - **It has been open over seven days with none of the above.** List it under
@@ -89,8 +94,9 @@ writes code and never merges.
 
 - Never merge, never use `--admin`, never enable GitHub auto-merge, and never mark a draft
   ready.
-- The only commit you may push is the empty `ci: re-run checks` commit, to a PR's own branch,
-  once per failing head. No file changes, no rebases, no force-pushes, nothing on `main`.
+- The only commits you may push are the empty `ci: re-run checks` commit, once per failing
+  head, and the empty `ci: requeue` commit, once per dequeue, each to a PR's own branch. No
+  file changes, no rebases, no force-pushes, nothing on `main`, and never a bot command.
 - One retry per failing head and one requeue per dequeue. A second failure is the owner's.
 - Never queue an `ops-triage:` or Dependabot PR. Their routines decide that.
 - Only the owner's own PRs, from a branch in this repo. Never read or act on anyone else's.
