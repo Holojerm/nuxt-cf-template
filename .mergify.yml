@@ -1,5 +1,6 @@
-# Merge queue. PRs queue themselves (see merge_protections_settings); "@mergifyio queue"
-# queues one by hand. Never arm GitHub auto-merge, because a merge outside the queue
+# Merge queue. PRs queue themselves (see merge_protections_settings); "@mergifyio queue",
+# posted by a person, queues one by hand. Routines never post it: the cloud environment
+# they run in rewrites any bot command Claude posts, so Mergify never sees it. Never arm GitHub auto-merge, because a merge outside the queue
 # invalidates every speculative check in it.
 #
 # Mergify batches up to three queued PRs into one draft PR (waiting up to 30 seconds to
@@ -18,12 +19,38 @@ merge_queue:
 
 # Auto-queue: a matching PR enters the queue once it meets queue_conditions, and again
 # after a push, which drops it from the queue. A draft never matches, so open as a draft
-# to hold. Dependabot and ops-triage PRs are left out: their routines queue them by
-# comment only after checks the queue cannot make (minor/patch only, diff fits the row).
+# to hold. Three kinds of PR match:
+#
+# - The owner's PRs, except ops-triage's.
+# - An ops-triage PR, once that routine labels it ops-triage:mechanical. It does so only
+#   after every check is green and the diff fits its Mechanical fixes row, a check the
+#   queue cannot make. needs-owner blocks it, and so does any file no mechanical fix may
+#   touch (_shared.md > Mechanical fixes > Contained, and ops-triage's hard limits):
+#   CI, config, dependencies, migrations, scripts, routines, agent instructions.
+# - A Dependabot PR, once dependency-merge labels it dependency-merge:approved. It does so
+#   only for a minor/patch update with every check green, which the queue cannot judge
+#   from a grouped PR. needs-owner blocks it, and so does any file but the manifest, the
+#   lockfile and a workflow (an action bump).
+#
+# A label is the gate for the last two, and anyone with triage access can set it: the
+# owner, a collaborator, or any routine or session using the owner's token. The file
+# conditions are what hold when it is set by mistake.
 merge_protections_settings:
   auto_merge_conditions:
-    - author = Holojerm
-    - '-title ~= ^ops-triage:'
+    - or:
+        - and:
+            - author = Holojerm
+            - '-title ~= ^ops-triage:'
+        - and:
+            - author = Holojerm
+            - 'label = ops-triage:mechanical'
+            - '-label = needs-owner'
+            - '-files ~= (^\.github/|^\.claude/|^\.mergify\.yml$|^wrangler\.toml$|^[^/]+\.config\.ts$|(^|/)nuxt\.config\.ts$|^tsconfig\.json$|^\.ox(lint|fmt)rc\.json$|(^|/)package\.json$|^bun\.lock$|^patches/|^scripts/|^fleet\.json$|^AGENTS\.md$|(^|/)CLAUDE\.md$|(^|/)migrations/)'
+        - and:
+            - author = dependabot[bot]
+            - 'label = dependency-merge:approved'
+            - '-label = needs-owner'
+            - '-files ~= ^(?!(package\.json$|bun\.lock$|\.github/workflows/[^/]+\.ya?ml$))'
 
 queue_rules:
   - name: default
