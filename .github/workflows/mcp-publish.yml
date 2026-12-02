@@ -47,7 +47,10 @@ concurrency:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    # A private fork runs this on the Mac mini: GitHub-hosted minutes are billed
+    # there and a job refused for billing fails before any step. Only push and
+    # dispatch trigger it, never a fork's PR.
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","ARM64","mini"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       id-token: write # the OIDC token `mcp-publisher login github-oidc` exchanges
@@ -74,9 +77,25 @@ jobs:
         id: plan
         run: bun run mcp:publish --dry-run
 
+      # Not sigstore/cosign-installer: it needs envsubst, which the mini's runner
+      # image lacks. These are the checksums that installer pins for v3.0.6.
       - name: Install cosign
         if: steps.plan.outputs.publish == 'true'
-        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        run: |
+          set -euo pipefail
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          case "$arch" in
+            amd64) sha=c956e5dfcac53d52bcf058360d579472f0c1d2d9b69f55209e256fe7783f4c74 ;;
+            arm64) sha=bedac92e8c3729864e13d4a17048007cfafa79d5deca993a43a90ffe018ef2b8 ;;
+            *) echo "::error::no pinned cosign for $arch"; exit 1 ;;
+          esac
+          dir="$RUNNER_TEMP/cosign"
+          mkdir -p "$dir"
+          curl --fail --location --silent --show-error --output "$dir/cosign" \
+            "https://github.com/sigstore/cosign/releases/download/v3.0.6/cosign-linux-$arch"
+          echo "$sha  $dir/cosign" | sha256sum --check --strict
+          chmod +x "$dir/cosign"
+          echo "$dir" >> "$GITHUB_PATH"
 
       # The registry's own install steps: fetch the pinned release and verify it
       # was built by the registry's release workflow at that tag.

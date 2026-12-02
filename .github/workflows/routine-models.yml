@@ -24,6 +24,10 @@ on:
 
 jobs:
   check:
+    # Skipped at the job level, not in a step: a fork's job still asks for a
+    # GitHub-hosted runner, and a private fork with no hosted minutes left
+    # fails before any step runs.
+    if: github.repository == 'Holojerm/nuxt-cf-template'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -33,18 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Only in the template
-        id: scope
-        run: |
-          repo=$(jq -r '.template.repo // ""' fleet.json)
-          if [ "${repo,,}" = "${GITHUB_REPOSITORY,,}" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "A fork (template is ${repo:-unset}): the template raises this alert."
-          fi
-
       - uses: oven-sh/setup-bun@v2
-        if: steps.scope.outputs.run == 'true'
         with:
           bun-version-file: package.json
 
@@ -52,7 +45,6 @@ jobs:
       # behind; exit 2 means the source could not be read, which fails the run.
       - name: Compare
         id: compare
-        if: steps.scope.outputs.run == 'true'
         run: |
           set +e
           bun run scripts/routine-models.ts --check > report.txt 2>&1
