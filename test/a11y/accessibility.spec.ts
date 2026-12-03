@@ -10,13 +10,13 @@
 // fail in the other, and that failure mode is exactly why numbered Tailwind
 // scales are a build error.
 
-import AxeBuilder from '@axe-core/playwright'
 import type { Result } from 'axe-core'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 import { APP_PAGE_COLLECTIONS } from '../../server/utils/page-collections-app'
 import { collectionPrefix } from '../../shared/utils/page-collections'
+import { scanPage } from '../lib/axe'
 import { hasLayer, hasPage } from '../lib/layers'
 
 // Public routes only. /dashboard and /account redirect to /login when signed
@@ -80,17 +80,6 @@ const BLOG_POST_PREFIX = '/blog/'
 /** Where each page collection's generated pages live: `/glossary/`. */
 const COLLECTION_PREFIXES = APP_PAGE_COLLECTIONS.map(collectionPrefix)
 
-const WCAG_TAGS = [
-  'wcag2a',
-  'wcag2aa',
-  'wcag21a',
-  'wcag21aa',
-  'wcag22aa',
-  // Not WCAG, but it carries `region` (all content inside a landmark) and
-  // `heading-order` — both rules DESIGN.md states as requirements.
-  'best-practice',
-]
-
 /** axe's raw output is deeply nested; a failed assertion has to be readable in
  *  CI logs without opening the HTML report. Contrast failures additionally carry
  *  the measured ratio and the two colors — without those numbers the message
@@ -139,14 +128,7 @@ async function scanWithAxe(page: Page): Promise<string[]> {
   // Contrast is measured against rendered pixels, so the webfonts have to have
   // landed before axe runs or it can sample a fallback face.
   await page.evaluate(() => document.fonts.ready)
-  // `nuxt-error-overlay-badge` is Nuxt's dev-only problems badge (4.7+). It shows
-  // whenever the dev server has logged a warning, sits outside every landmark,
-  // and never ships, so it is not the page under test.
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(WCAG_TAGS)
-    .exclude('nuxt-error-overlay-badge')
-    .analyze()
-  return format(violations)
+  return format(await scanPage(page))
 }
 
 for (const route of ROUTES) {
