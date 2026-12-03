@@ -2,8 +2,9 @@
 // navigation with the offline page once the network is cut, and turns a push
 // into a notification.
 
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
+
+import { scanPage } from '../../../../test/lib/axe'
 
 // Every other suite runs with service workers blocked (playwright.config.ts).
 test.use({ serviceWorkers: 'allow' })
@@ -34,11 +35,7 @@ test('the offline page passes axe and fits a phone', async ({ page }) => {
   const response = await page.goto('/offline')
   expect(response?.status()).toBe(200)
 
-  // Nuxt's dev-only problems badge never ships (see test/a11y/accessibility.spec.ts).
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .exclude('nuxt-error-overlay-badge')
-    .analyze()
+  const violations = await scanPage(page)
   expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
 
   const { scrollWidth, clientWidth } = await page.evaluate(() => ({
