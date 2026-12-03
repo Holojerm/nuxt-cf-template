@@ -4,10 +4,10 @@
 //
 // One test, in order, because each step is the next one's precondition.
 
-import AxeBuilder from '@axe-core/playwright'
 import type { CDPSession, Page } from '@playwright/test'
 
 import { expect, test, uniqueEmail } from '../../../../test/e2e/fixtures'
+import { scanPage } from '../../../../test/lib/axe'
 
 interface Unlock {
   reason: string
@@ -165,11 +165,7 @@ test('sign up by mail, sign in, passkey with PRF, change and reset the password'
   // ── The security page: axe, add a passkey, PRF arrives ─────────────────────
   await open(page, '/settings/security')
   await expect(page.getByRole('heading', { name: 'Passkeys' })).toBeVisible()
-  // Nuxt's dev-only problems badge never ships (see test/a11y/accessibility.spec.ts).
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .exclude('nuxt-error-overlay-badge')
-    .analyze()
+  const violations = await scanPage(page)
   expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
 
   await page.getByLabel('Name for the new passkey').fill('Virtual key')

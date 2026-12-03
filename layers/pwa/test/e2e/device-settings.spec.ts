@@ -9,10 +9,10 @@
 
 import { webcrypto } from 'node:crypto'
 
-import AxeBuilder from '@axe-core/playwright'
 import type { BrowserContext, Page } from '@playwright/test'
 
 import { expect, test, uniqueEmail, watchForViolations } from '../../../../test/e2e/fixtures'
+import { scanPage } from '../../../../test/lib/axe'
 
 const base64Url = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64url')
 
@@ -67,11 +67,7 @@ async function openSettings(page: Page): Promise<void> {
 }
 
 async function expectAccessible(page: Page): Promise<void> {
-  // Nuxt's dev-only problems badge never ships (see test/a11y/accessibility.spec.ts).
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .exclude('nuxt-error-overlay-badge')
-    .analyze()
+  const violations = await scanPage(page)
   expect(
     violations.map(
       (violation) => `${violation.id}: ${violation.nodes.map((node) => node.html).join(' | ')}`,
