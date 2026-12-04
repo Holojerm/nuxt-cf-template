@@ -23,8 +23,8 @@
 // typechecks everywhere and is not always injected at runtime.
 
 import type { H3Event } from 'h3'
-import { queryCollection } from '@nuxt/content/nitro'
-import { defineCachedFunction } from 'nitropack/runtime'
+import { queryCollection } from '@nuxt/content/server'
+import { defineCachedFunction } from 'nitro/cache'
 
 import type { BlogPostSummary, BlogQueryResult } from '#shared/utils/blog'
 import { loadBlogPosts } from '#shared/utils/blog'

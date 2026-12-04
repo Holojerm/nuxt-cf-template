@@ -5,7 +5,7 @@
 // here compiles anything at request time.
 
 import { z } from 'zod'
-import { queryCollection } from '@nuxt/content/nitro'
+import { queryCollection } from '@nuxt/content/server'
 
 import { isPostVisible } from '#shared/utils/blog'
 

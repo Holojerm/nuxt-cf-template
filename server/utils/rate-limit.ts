@@ -353,8 +353,7 @@ export async function rateLimit(
   }
 
   if (!verdict.allowed) {
-    // h3 types Retry-After as a number (it's delta-seconds, per RFC 9110).
-    setResponseHeader(event, 'Retry-After', verdict.resetSeconds)
+    setResponseHeader(event, 'Retry-After', String(verdict.resetSeconds))
     logEvent('warn', 'rate_limited', {
       name: opts.name,
       // Not event.path: /api/auth/** includes routes carrying a live sign-in

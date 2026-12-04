@@ -49,10 +49,13 @@ export function usePasskeys() {
   })
 
   const deps = (): CeremonyDeps => ({
-    // Explicit type arguments: inferring the route from a plain `string` makes
-    // Nuxt 4.6's typed-route matcher recurse past TypeScript's depth limit.
+    // The URL is a runtime string, so the typed-route matcher (always on under
+    // Nitro 3) has nothing to match; call $fetch untyped and type the result here.
     post: <T>(url: string, body: Record<string, unknown>) =>
-      $fetch<T, string>(url, { method: 'POST', body }),
+      ($fetch as (url: string, opts: object) => Promise<unknown>)(url, {
+        method: 'POST',
+        body,
+      }) as Promise<T>,
     startRegistration,
     startAuthentication,
     rpId: window.location.hostname,
