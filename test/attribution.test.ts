@@ -6,7 +6,7 @@
 // cookie half is security-relevant: it flows into a database write on the code
 // path that creates somebody's account.
 
-import { getCookie, type H3Event } from 'h3'
+import { getCookie, type H3Event } from 'nitro/h3'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -215,7 +215,7 @@ describe('nextAttributionCookie', () => {
 /** What the server's routes do: h3's getCookie on the request's Cookie header. */
 function serverReads(wireValue: string) {
   const event = {
-    node: { req: { headers: { cookie: `attr=${wireValue}` } } },
+    req: new Request('https://example.test/', { headers: { cookie: `attr=${wireValue}` } }),
   } as unknown as H3Event
   return readAttributionCookie(getCookie(event, ATTRIBUTION_COOKIE))
 }

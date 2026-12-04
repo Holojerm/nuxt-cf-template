@@ -35,7 +35,7 @@
 import { db } from '@nuxthub/db'
 import * as tables from '@nuxthub/db/schema'
 import { lt, sql } from 'drizzle-orm'
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 import { clientIp, sha256Hex } from './hash'
 import { pathForLog, logEvent } from './log'
 

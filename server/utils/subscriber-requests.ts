@@ -3,7 +3,7 @@
 // H3 and the workerd tests can load it.
 
 import { z } from 'zod'
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 
 import { verifySubscriberToken, type SubscriberTokenPurpose } from './subscriber-tokens'
 

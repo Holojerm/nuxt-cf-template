@@ -6,7 +6,7 @@
 // extensions.test.ts for core on its own.
 
 import { env } from 'cloudflare:test'
-import { createError } from 'h3'
+import { createError } from 'nitro/h3'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 

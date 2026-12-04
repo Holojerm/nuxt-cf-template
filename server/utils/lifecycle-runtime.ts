@@ -4,7 +4,7 @@
 // Apart from lifecycle.ts so that file stays free of Nitro and the workerd test
 // suite can drive the runner with fakes.
 
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 
 import type { User } from '../db/schema'
 import { emailBranding } from './email-templates'

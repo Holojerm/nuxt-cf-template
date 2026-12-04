@@ -5,7 +5,7 @@
 // hands it the H3Event. These two casts are the only place that is assumed.
 // They go when the server moves to `nuxt/server` wholesale (Nuxt 5).
 
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 import type { RequestEvent } from 'nuxt/server'
 
 export function h3Event(event: RequestEvent): H3Event {

@@ -18,7 +18,7 @@
 // so it logs a structured warning instead of passing silently.
 
 import { z } from 'zod'
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 import { pathForLog, logEvent } from './log'
 
 /**

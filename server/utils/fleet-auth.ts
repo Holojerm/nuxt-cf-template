@@ -10,7 +10,7 @@
 // Pure and side-effect free, so test/fleet-auth.test.ts can enumerate the
 // verdicts without a request.
 
-import { createError, getRequestHeader, setResponseHeader, type H3Event } from 'h3'
+import { createError, getRequestHeader, setResponseHeader, type H3Event } from 'nitro/h3'
 import { sha256Hex, timingSafeEqual } from './hash'
 import { logEvent } from './log'
 

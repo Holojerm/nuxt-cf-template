@@ -22,7 +22,7 @@
 // reason .claude/docs/gotchas.md records about `kv`: a server-util auto-import
 // typechecks everywhere and is not always injected at runtime.
 
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 import { queryCollection } from '@nuxt/content/server'
 import { defineCachedFunction } from 'nitro/cache'
 

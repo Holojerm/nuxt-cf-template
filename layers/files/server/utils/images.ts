@@ -24,7 +24,7 @@
 // object rather than a 500. Serving a larger image than asked for is a
 // performance regression; failing the request is a broken page.
 
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 
 import { z } from 'zod'
 

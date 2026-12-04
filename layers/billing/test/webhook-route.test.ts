@@ -9,7 +9,7 @@
 // codes, and which deliveries raise an ops alert and which are only a log line.
 
 import { env } from 'cloudflare:test'
-import { createError } from 'h3'
+import { createError } from 'nitro/h3'
 import { drizzle } from 'drizzle-orm/d1'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 

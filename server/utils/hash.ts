@@ -19,7 +19,7 @@
 // timingSafeEqual, all correct, and all of them a place where the next one
 // could quietly not be.
 
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 
 const encoder = new TextEncoder()
 
