@@ -7,7 +7,7 @@
 //                         when none did.
 //   failOAuth()           onError: back to whichever page started it.
 
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 import type { RequestEvent } from 'nuxt/server'
 import { writeAudit } from './audit'
 import { afterSignIn, completeOAuthSignIn, redirectToLoginError } from './auth'

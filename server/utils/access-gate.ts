@@ -9,7 +9,7 @@
 // A plain module registry like server/utils/extensions.ts, for the same reason:
 // the consumers must work where Nitro hooks do not exist (the workerd tests).
 
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 
 /** What a passing gate returns. Billing's check adds the entitlement it found. */
 export interface AccessGrant {

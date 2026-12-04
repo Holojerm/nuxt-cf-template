@@ -5,7 +5,7 @@
 // the entitlement query itself live in layers/billing/server/utils/entitlements.ts, which
 // takes the db explicitly so it can be tested.
 
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 import type { Entitlement } from '../db/schema'
 // Explicit, so billing's registration (billing-extensions.ts) and its tests can
 // load this file without Nitro's auto-imports.

@@ -4,7 +4,7 @@
 //   establishSession()     → provisions + seals, returns data. Throws on refusal.
 //   completeOAuthSignIn()  → wraps it in the 302s an OAuth callback must return.
 
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 import type { UserSession } from '#auth-utils'
 import type { Attribution } from '#shared/utils/attribution'
 import { ATTRIBUTION_COOKIE, readAttributionCookie } from '#shared/utils/attribution'

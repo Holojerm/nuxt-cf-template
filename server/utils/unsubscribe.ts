@@ -26,7 +26,7 @@
 
 import { z } from 'zod'
 import { eq } from 'drizzle-orm'
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 import {
   isMandatoryNotification,
   OPTIONAL_NOTIFICATION_EVENT_TYPES,

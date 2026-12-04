@@ -1,4 +1,4 @@
-import { getRequestHeaders, readRawBody, sendProxy } from 'h3'
+import { getRequestHeaders, readRawBody, sendProxy } from 'nitro/h3'
 
 import { forwardedIngestHeaders } from '../../utils/ingest-headers'
 import { getForwardClientIp, getIngestLimiter } from '../../utils/ingest-relay'

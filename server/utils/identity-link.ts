@@ -34,7 +34,7 @@
 // The callback can then say "expired" instead of treating the return as a plain
 // sign-in, which for a hidden Apple address would create a second account.
 
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 import type { ExtensionDb as Db } from './extensions'
 import { base64url, timingSafeEqual } from './hash'
 import { checkSession } from './session-guard'

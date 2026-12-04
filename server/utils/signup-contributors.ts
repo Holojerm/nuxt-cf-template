@@ -18,7 +18,7 @@
 // 3. After the session is sealed, `afterSignUp` runs inside afterSignIn() so a
 //    throw can never fail a sign-in whose cookie is already issued.
 
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 import type { Attribution } from '#shared/utils/attribution'
 import type { NewUser, User } from '../db/schema'
 import type { ExtensionDb } from './extensions'
