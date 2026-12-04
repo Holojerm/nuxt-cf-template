@@ -35,7 +35,26 @@
 // into D1. Anywhere a current URL is about to be *stored* rather than just
 // followed, it goes through here first.
 
-import type { CapturedNetworkRequest } from 'posthog-js'
+import type { CapturedNetworkRequest, PostHogConfig } from 'posthog-js'
+
+/**
+ * The distinct id posthog-js reports in cookieless mode before `identify()`.
+ * Shared by every anonymous visitor, so it must never be sent as a person id.
+ */
+export const COOKIELESS_DISTINCT_ID = '$posthog_cookieless'
+
+/**
+ * The storage half of `posthog.init`, from `public.posthogCookieless`.
+ *
+ * Cookieless (`'always'`) keeps nothing in the browser, which is what lets an
+ * app skip the consent banner. posthog-js cannot record a replay without a
+ * session id in storage, so replay is switched off here rather than left to
+ * the SDK's own refusal. `identify()` still works, held in memory for the
+ * page's life, so signed-in users are still tied to their id.
+ */
+export function posthogStorageOptions(cookieless: boolean): Partial<PostHogConfig> {
+  return cookieless ? { cookieless_mode: 'always', disable_session_recording: true } : {}
+}
 
 /** What a redacted value is replaced with. Kept visible so URLs stay readable. */
 export const REDACTED = 'redacted'

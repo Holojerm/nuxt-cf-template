@@ -586,6 +586,13 @@ export default defineNuxtConfig({
       // client bundle. Empty key = plugin no-ops, nothing tracked.
       posthogKey: '',
       posthogHost: 'https://us.i.posthog.com',
+      // Cookieless by default, so no consent banner is needed: PostHog stores
+      // nothing in the browser and counts visitors with a server-side hash that
+      // resets daily. Costs session replay and cross-day visitor identity.
+      // The PostHog project must have cookieless tracking on (Settings ›
+      // Project › Web analytics) or it drops every event. Set
+      // NUXT_PUBLIC_POSTHOG_COOKIELESS = "false" to use cookies instead.
+      posthogCookieless: true,
       // The app's canonical public origin, no trailing slash. Absolute links in
       // emails, sitemap.xml, robots.txt, and og: tags are built from this —
       // there is no request context in a webhook to infer it from.

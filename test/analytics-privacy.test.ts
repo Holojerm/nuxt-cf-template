@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   ANALYTICS_PRIVACY_OPTIONS,
+  posthogStorageOptions,
   REDACTED,
   sanitizeAnalyticsProperties,
   scrubUrl,
@@ -177,5 +178,31 @@ describe('ANALYTICS_PRIVACY_OPTIONS', () => {
     // reintroduces a literal session_recording block alongside the spread.
     expect(PLUGIN_SOURCE).toContain('...ANALYTICS_PRIVACY_OPTIONS')
     expect(PLUGIN_SOURCE).not.toMatch(/^\s*session_recording:/m)
+  })
+})
+
+describe('posthogStorageOptions', () => {
+  it('stores nothing in the browser and records no replay when cookieless', () => {
+    expect(posthogStorageOptions(true)).toEqual({
+      cookieless_mode: 'always',
+      disable_session_recording: true,
+    })
+  })
+
+  it('leaves the SDK defaults alone when cookies are on', () => {
+    expect(posthogStorageOptions(false)).toEqual({})
+  })
+
+  it('is spread into posthog.init after the privacy options, so it wins', () => {
+    const privacy = PLUGIN_SOURCE.indexOf('...ANALYTICS_PRIVACY_OPTIONS')
+    const storage = PLUGIN_SOURCE.indexOf(
+      '...posthogStorageOptions(config.public.posthogCookieless)',
+    )
+    expect(storage).toBeGreaterThan(privacy)
+  })
+
+  it('drops dev traffic in before_send, since cookieless mode ignores opt-out', () => {
+    expect(PLUGIN_SOURCE).toContain('before_send: () => null')
+    expect(PLUGIN_SOURCE).not.toMatch(/\.opt_out_capturing\(/)
   })
 })

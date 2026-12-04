@@ -37,9 +37,21 @@ export function useFeedback() {
     return useNuxtApp().$posthog as PostHog | undefined
   }
 
+  /** Cookieless mode keeps no session, so there is no replay to link to. */
+  function cookieless(): boolean {
+    return posthog()?.config.cookieless_mode === 'always'
+  }
+
   /** Deep link to the replay of what the user was doing, if recording is on. */
   function sessionReplayUrl(): string | null {
+    if (cookieless()) return null
     return posthog()?.get_session_replay_url({ withTimestamp: true }) ?? null
+  }
+
+  /** The visitor's PostHog id, or null for the shared cookieless placeholder. */
+  function distinctId(): string | null {
+    const id = posthog()?.get_distinct_id() ?? null
+    return id === COOKIELESS_DISTINCT_ID ? null : id
   }
 
   async function submit(payload: FeedbackPayload): Promise<boolean> {
@@ -60,7 +72,7 @@ export function useFeedback() {
           // /pricing?plan=yearly needs it); the token is not.
           path: scrubUrl(route.fullPath),
           replayUrl: sessionReplayUrl(),
-          posthogDistinctId: posthog()?.get_distinct_id() ?? null,
+          posthogDistinctId: distinctId(),
           turnstileToken: payload.turnstileToken || null,
         },
       })
