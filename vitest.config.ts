@@ -1,13 +1,14 @@
 // Vitest config — uses @cloudflare/vitest-plugin so tests run inside the
 // same `workerd` runtime that Cloudflare runs in production. Server-side code
-// gets real D1, KV, and R2 bindings via the `cloudflare:test` import, with
-// each test file getting its own isolated storage.
+// gets real D1, KV, and R2 bindings via the `cloudflare:test` import, emptied
+// before each test file by test/setup.ts.
 //
 // Tests live in `test/` (alongside `app/`, `server/`). Co-located *.test.ts
 // inside `server/` is also picked up.
 //
 // Docs: https://developers.cloudflare.com/workers/testing/vitest-integration/
 
+import { existsSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin'
@@ -15,13 +16,19 @@ import { defineConfig } from 'vitest/config'
 
 const migrationsPath = fileURLToPath(new URL('./server/db/migrations', import.meta.url))
 
+// A layer that keeps module state resets it in its own test/setup.ts, so a fork that drops
+// the layer drops the reset with it.
+const layerSetups = readdirSync('layers')
+  .map((name) => `./layers/${name}/test/setup.ts`)
+  .filter((path) => existsSync(path))
+
 export default defineConfig({
   plugins: [
     cloudflareTest(async () => ({
       wrangler: { configPath: './wrangler.toml' },
       miniflare: {
         // The real migrations, handed to test/setup.ts (which applies them to
-        // each test file's isolated D1) — so tests exercise the real tables
+        // the test D1) — so tests exercise the real tables
         // rather than a hand-written copy that drifts.
         bindings: { TEST_MIGRATIONS: await readD1Migrations(migrationsPath) },
       },
@@ -47,6 +54,10 @@ export default defineConfig({
   },
   test: {
     include: ['test/**/*.test.ts', 'server/**/*.test.ts', 'layers/*/test/**/*.test.ts'],
-    setupFiles: ['./test/setup.ts'],
+    setupFiles: ['./test/setup.ts', ...layerSetups],
+    // One module graph and one set of bindings per worker, not per file: a fresh isolate
+    // per file re-spawned workerd and re-evaluated every import for each test file.
+    // test/setup.ts empties the storage between files.
+    isolate: false,
   },
 })
