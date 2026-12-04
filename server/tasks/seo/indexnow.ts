@@ -7,6 +7,7 @@
 // auto-import typechecks but is not always injected at runtime.
 
 import { kv } from '@nuxthub/kv'
+import { serverFetch } from 'nitro/app'
 
 import {
   indexNowPayloads,
@@ -49,7 +50,7 @@ export default defineTask<IndexNowRunResult>({
       const today = new Date().toISOString().slice(0, 10)
       const since = (await kv.get<string>(INDEXNOW_STATE_KEY)) ?? null
       // An internal fetch: Nitro routes it to the handler without a network hop.
-      const xml = await $fetch<string>('/sitemap.xml', { responseType: 'text' })
+      const xml = await (await serverFetch('/sitemap.xml')).text()
       const urls = urlsChangedSince(parseSitemapUrls(xml), since)
       const payloads = indexNowPayloads(appUrl, config.indexnowKey, urls)
 

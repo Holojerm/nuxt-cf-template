@@ -34,7 +34,16 @@ compatibility_date = "2025-09-01"
 #
 # Pinning the disable flag makes a future date bump safe. `compatibility_flags`
 # is inheritable, so [env.preview] gets it too without repeating it.
-compatibility_flags = ["nodejs_compat", "queue_consumer_wait_for_wait_until"]
+#
+# `enable_nodejs_fs_module`: Nitro 3 leaves `node:*` imports to the runtime
+# instead of stubbing them, and @nuxt/content's server bundle imports
+# `node:fs` at the top level. Without the flag the Worker fails at startup
+# with `No such module "node:fs"`.
+compatibility_flags = [
+  "nodejs_compat",
+  "queue_consumer_wait_for_wait_until",
+  "enable_nodejs_fs_module",
+]
 
 [[d1_databases]]
 binding = "DB"
