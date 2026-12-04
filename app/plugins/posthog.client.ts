@@ -1,9 +1,10 @@
-// PostHog product analytics + session replay + exception tracking + heatmaps
-// + web vitals + dead-click detection. Client-only — `.client.ts` suffix
-// prevents this from running on the server.
+// PostHog product analytics + exception tracking + heatmaps + web vitals +
+// dead-click detection, and session replay when cookies are on. Client-only —
+// `.client.ts` suffix prevents this from running on the server.
 //
 // Configure via runtime config (see nuxt.config.ts):
 //   - public.posthogKey    → NUXT_PUBLIC_POSTHOG_KEY
+//   - public.posthogCookieless → NUXT_PUBLIC_POSTHOG_COOKIELESS (default true)
 //   - public.posthogHost   → NUXT_PUBLIC_POSTHOG_HOST (used by the server-side
 //                            capture util only; the browser SDK talks to
 //                            `/ingest` which is reverse-proxied to PostHog by
@@ -68,10 +69,12 @@ export default defineNuxtPlugin((nuxtApp) => {
     // without the other.
     enable_recording_console_log: true, // include console.* in replays
 
-    loaded: (ph) => {
-      // Don't pollute production analytics with dev traffic.
-      if (import.meta.dev) ph.opt_out_capturing()
-    },
+    // Cookieless by default; see posthogStorageOptions for what that turns off.
+    ...posthogStorageOptions(config.public.posthogCookieless),
+
+    // Dev traffic stays out of production analytics. Dropped in `before_send`
+    // because cookieless mode ignores `opt_out_capturing()`.
+    ...(import.meta.dev ? { before_send: () => null } : {}),
   })
 
   const router = useRouter()
