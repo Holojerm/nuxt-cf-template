@@ -15,7 +15,7 @@ updates:
           - "minor"
           - "patch"
     ignore:
-      # typescript-eslint does not support TypeScript 7 yet; revisit when it does.
+      # vue-tsc (nuxt typecheck) cannot load TypeScript 7 yet; revisit when Volar ships support.
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
     commit-message:
