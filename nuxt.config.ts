@@ -610,6 +610,10 @@ export default defineNuxtConfig({
   // Nitro — Cloudflare Workers preset for production build
   nitro: {
     preset: 'cloudflare_module',
+    // Nitro 2's preset minified by default and Nitro 3's does not: unminified,
+    // the Worker grows about a third (pocket-film-school: 3.5 → 4.6 MB), which
+    // forks near the 3 MB compressed limit cannot afford.
+    minify: true,
     // Nitro 3 runs dev in Miniflare by default, which fails to load the bundle
     // (`node:process`); the Node runner is what Nitro 2's dev server was, and
     // NuxtHub still gives it D1, KV and R2.
