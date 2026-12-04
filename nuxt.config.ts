@@ -261,9 +261,13 @@ export default defineNuxtConfig({
   $development: {
     image: { provider: 'none' },
     // `nuxt dev` runs on Nitro 3's Node runner, which has no Cloudflare
-    // bindings, and NuxtHub's R2 driver needs a `BLOB` one: every upload would
-    // 500. Dev keeps blobs on disk instead.
-    hub: { blob: { driver: 'fs', dir: '.data/blob' } },
+    // bindings, and NuxtHub's R2 and KV drivers need `BLOB` and `KV` ones:
+    // every upload, KV read and cache write would fail. Dev keeps them on disk.
+    hub: {
+      blob: { driver: 'fs', dir: '.data/blob' },
+      kv: { driver: 'fs-lite', base: '.data/kv' },
+      cache: { driver: 'fs-lite', base: '.data/cache' },
+    },
   },
 
   ui: {
