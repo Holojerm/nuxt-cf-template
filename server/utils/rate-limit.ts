@@ -212,14 +212,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * The registered bindings found on the Worker env. Nitro puts `env` on
- * `event.context.cloudflare` (production and `nuxt dev` via getPlatformProxy),
- * but `event.context` is `any`, so only the `typeof limit === 'function'` check
+ * The registered bindings found on the Worker env. Nitro 3's cloudflare preset
+ * puts `env` on `event.req.runtime.cloudflare` (not h3 v1's `event.context`),
+ * typed `unknown`, so only the `typeof limit === 'function'` check
  * proves a binding is there. A trimmed wrangler.toml or non-Cloudflare preset
  * gets KV instead of a TypeError.
  */
 export function resolveNativeLimiters(event: H3Event): NativeLimiters | undefined {
-  const cloudflare: unknown = event.context.cloudflare
+  const cloudflare: unknown = event.req.runtime?.cloudflare
   if (!isRecord(cloudflare) || !isRecord(cloudflare.env)) return undefined
 
   const found: Record<string, NativeRateLimiter> = {}
@@ -353,8 +353,7 @@ export async function rateLimit(
   }
 
   if (!verdict.allowed) {
-    // h3 types Retry-After as a number (it's delta-seconds, per RFC 9110).
-    setResponseHeader(event, 'Retry-After', verdict.resetSeconds)
+    setResponseHeader(event, 'Retry-After', String(verdict.resetSeconds))
     logEvent('warn', 'rate_limited', {
       name: opts.name,
       // Not event.path: /api/auth/** includes routes carrying a live sign-in

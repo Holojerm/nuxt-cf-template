@@ -137,12 +137,12 @@ export interface ImagesBindingLike {
  * Pull the Images binding off the Worker env, or undefined when there isn't one.
  *
  * A runtime feature-detect for the same reason resolveNativeLimiters() in
- * server/utils/rate-limit.ts is one: `event.context.cloudflare` is typed as
- * `any`, so it typechecks whatever you write, and `typeof input === 'function'`
+ * server/utils/rate-limit.ts is one: the Worker env on
+ * `event.req.runtime.cloudflare` is untyped, and `typeof input === 'function'`
  * is the only thing that actually proves a binding is there.
  */
 export function resolveImagesBinding(event: H3Event): ImagesBindingLike | undefined {
-  const cloudflare: unknown = event.context.cloudflare
+  const cloudflare: unknown = event.req.runtime?.cloudflare
   if (!isRecord(cloudflare) || !isRecord(cloudflare.env)) return undefined
 
   const binding = cloudflare.env.IMAGES

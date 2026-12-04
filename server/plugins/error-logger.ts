@@ -26,6 +26,9 @@ import { recordOpsEvent } from '../utils/ops'
 
 export default defineNitroPlugin((nitro) => {
   nitro.hooks.hook('error', async (error, { event }) => {
+    // Nitro 3 hands this hook an HTTPEvent, which has the Request but not h3 v1's
+    // `event.path`/`event.method`.
+    const requestPath = event ? new URL(event.req.url).pathname : undefined
     const status = (error as { statusCode?: number }).statusCode ?? 500
     if (status < 500) return
 
@@ -36,20 +39,20 @@ export default defineNitroPlugin((nitro) => {
       stack: err.stack, // Never event.path — the unsubscribe and magic-link routes carry a live
       // credential in their query string, and a 5xx is precisely when it is
       // still unspent. See server/utils/log.ts.
-      path: pathForLog(event?.path),
-      method: event?.method,
+      path: pathForLog(requestPath),
+      method: event?.req.method,
     })
 
     await recordOpsEvent(db, {
       kind: 'server_error',
       detail: `${status} ${err.message}`,
-      path: pathForLog(event?.path),
+      path: pathForLog(requestPath),
     })
 
     let distinctId = 'server-anonymous'
     if (event) {
       try {
-        const session = await getUserSession(event)
+        const session = await getUserSession(event as Parameters<typeof getUserSession>[0])
         if (session?.user && 'id' in session.user && session.user.id != null) {
           distinctId = String(session.user.id)
         }
@@ -75,8 +78,8 @@ export default defineNitroPlugin((nitro) => {
         // Never event.path — the unsubscribe and magic-link routes carry a live
         // credential in their query string, and a 5xx is precisely when it is
         // still unspent. See server/utils/log.ts.
-        path: pathForLog(event?.path),
-        method: event?.method,
+        path: pathForLog(requestPath),
+        method: event?.req.method,
         status,
       },
     })
