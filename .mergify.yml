@@ -22,10 +22,11 @@ merge_queue:
 # to hold. Three kinds of PR match:
 #
 # - The owner's PRs, except ops-triage's.
-# - An ops-triage PR, once that routine labels it ops-triage:mechanical. It does so only
-#   after every check is green and the diff fits its Mechanical fixes row, a check the
-#   queue cannot make. needs-owner blocks it, and so does any file no mechanical fix may
-#   touch (_shared.md > Mechanical fixes > Contained, and ops-triage's hard limits):
+# - An ops-triage PR, once that routine labels it ops-triage:mechanical (or pr-shepherd
+#   does, for a fix held only because a path was outside the row, once the row covers it).
+#   Either does so only after every check is green and the diff fits its Mechanical fixes
+#   row, a check the queue cannot make. needs-owner blocks it, and so does any file no
+#   mechanical fix may touch (_shared.md > Mechanical fixes > Contained, and ops-triage's hard limits):
 #   CI, config, dependencies, migrations, scripts, routines, agent instructions.
 # - A Dependabot PR, once dependency-merge labels it dependency-merge:approved. It does so
 #   only for a minor/patch update with every check green, which the queue cannot judge

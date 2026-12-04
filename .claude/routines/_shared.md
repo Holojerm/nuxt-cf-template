@@ -52,7 +52,9 @@ carry on, and the journal entry says how it failed.
    PRs, drafts, marketing copy, or the journal. Refer to users by first name or a masked email
    (`j***@gmail.com`).
 5. **No spending, no account changes, no deletions.** Don't purchase anything, change repo or
-   account settings, delete branches/issues/emails, or modify CI configuration.
+   account settings, delete branches/issues/emails, or modify CI configuration. A template
+   sync is the one exception: a file that ends byte-identical to the template commit it syncs
+   to was reviewed when the owner merged it there (`template-sync.md` step 7).
 6. **Stay in scope.** Do only what your own definition file instructs. If you notice unrelated
    problems, file a GitHub issue instead of fixing them. An idea for growing the product is
    never dropped for being out of scope: file it (**Growth ideas**, below). Anything you leave
@@ -161,7 +163,8 @@ fix still counts: capture the new state whole, quote each change from the source
 body, and finish the job in that PR. Do not leave half of it for a follow-up because the old
 and new data differ.
 
-If any item fails, it is a tier-1 PR left open. The fork decides which classes are mechanical.
+If any item fails, it is a tier-1 PR left open (`ops-triage.md` step 5 › Holds says how it
+records why). The fork decides which classes are mechanical.
 The template ships the table empty.
 
 ## Tagged links
@@ -325,9 +328,9 @@ Routines move a PR into the merge queue without one:
 
 | To | Do | Who |
 | --- | --- | --- |
-| Queue an ops-triage PR | label it `ops-triage:mechanical` | `ops-triage.md` step 5, only |
+| Queue an ops-triage PR | label it `ops-triage:mechanical` | `ops-triage.md` step 5, and `pr-shepherd.md` step 3 for a scope hold the Mechanical fixes table now covers |
 | Queue a Dependabot PR | label it `dependency-merge:approved` | `dependency-merge.md` step 3, only |
-| Requeue a PR the queue dropped | push one empty `ci: requeue` commit to its branch | `pr-shepherd.md` step 3, only |
+| Requeue a PR the queue dropped | push one empty `ci: requeue` commit to its branch | `pr-shepherd.md` step 4, only |
 
 Any other PR of the owner's queues itself. `.mergify.yml` › `auto_merge_conditions` turns each
 label into a queue entry, so the label is the safety gate: only the routine named above ever
