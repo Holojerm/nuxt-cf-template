@@ -224,6 +224,44 @@ export default defineNuxtConfig({
     experimental: { sqliteConnector: 'native' },
   },
 
+  // The code highlighter content pulls in (the generated mdc-highlighter
+  // module, a virtual one) imports shiki and its languages lazily, so Vite's
+  // startup dependency scan cannot see them. With a cold dep cache (the first
+  // `nuxt dev` after a fresh install, which every merge-queue run is), the
+  // first time anything loads that module, Nuxt's background warm-up included,
+  // Vite finds these, re-bundles its deps and reloads every open page; Nuxt
+  // prints "Vite discovered new dependencies at runtime" when it happens.
+  // A reload under a running browser suite drops whatever the test was waiting
+  // on. Pre-bundling them makes the first optimize the only one. The list is
+  // the one Nuxt prints: if `nuxt dev` prints that hint again (a new
+  // highlight language, theme or module), add what it names here.
+  vite: {
+    optimizeDeps: {
+      include: [
+        '@shikijs/core',
+        '@shikijs/engine-javascript',
+        '@shikijs/engine-oniguruma',
+        '@shikijs/langs/css',
+        '@shikijs/langs/html',
+        '@shikijs/langs/javascript',
+        '@shikijs/langs/json',
+        '@shikijs/langs/jsx',
+        '@shikijs/langs/markdown',
+        '@shikijs/langs/mdc',
+        '@shikijs/langs/shellscript',
+        '@shikijs/langs/tsx',
+        '@shikijs/langs/typescript',
+        '@shikijs/langs/vue',
+        '@shikijs/langs/yaml',
+        '@shikijs/themes/material-theme',
+        '@shikijs/themes/material-theme-lighter',
+        '@shikijs/themes/material-theme-palenight',
+        '@shikijs/transformers',
+        'shiki/wasm',
+      ],
+    },
+  },
+
   // NuxtUI v4 + Tailwind v4
   image: {
     // The edge does the work; nothing here runs at build time.
