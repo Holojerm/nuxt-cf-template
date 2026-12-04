@@ -80,7 +80,10 @@ a configuration gap: journal it and do not retry.
    - **It matches a row in › Mechanical fixes, and you are granted tier 2.** Follow
      `_shared.md` › Mechanical fixes:
      1. reproduce the failure;
-     2. fix it on `fix/ops-triage-<subject>`, touching only that row's paths;
+     2. fix it on `fix/ops-triage-<subject>`, touching only that row's paths. When the fix
+        needs a path outside the row, one a mechanical fix may still touch (not a file
+        `.mergify.yml`'s ops-triage file condition names), make it anyway and finish these
+        steps: the PR becomes a scope hold (**Holds**, below);
      3. meet that row's done-bar;
      4. run `bun run ci`;
      5. open the PR, titled `ops-triage: <subject> — <cause>`;
@@ -96,6 +99,14 @@ a configuration gap: journal it and do not retry.
      If a check fails, make one fix attempt. If it fails again, leave the PR open, label it
      `needs-owner`, and escalate. Never push to a PR that carries `ops-triage:mechanical`
      without removing the label first: a push re-queues a labelled PR before its checks rerun.
+
+     **Holds.** At tier 2, a PR you do not label is left open (never a draft: the label alone
+     queues it later) and labelled `needs-owner`, and its body carries one line, on its own,
+     saying why, which `pr-shepherd` reads:
+     - `Hold: scope (<the paths outside the row>)` when that is the only thing wrong: every
+       check is green and every other item of `_shared.md` › Mechanical fixes holds. Once the
+       owner widens the row, `pr-shepherd.md` step 3 labels it to queue.
+     - `Hold: <reason>` for anything else (`Hold: checks failed twice`). Nothing re-checks it.
    - **It matches a row, but you have no grant.** Do the same work and leave the PR open
      (tier 1).
    - **A code failure that matches no row** (for example `server_error` on a route). Open
@@ -111,8 +122,8 @@ a configuration gap: journal it and do not retry.
    At most two PRs per run. If more groups qualify, fix the two with the most events, and turn
    the rest into issues.
 
-6. Journal every group with its outcome: `fixed (#PR, labelled to queue)`, `PR open`, `issue #n`,
-   `recovered`, or `transient`. Also journal the deploy check's result.
+6. Journal every group with its outcome: `fixed (#PR, labelled to queue)`, `held (#PR, <hold
+   reason>)`, `PR open`, `issue #n`, `recovered`, or `transient`. Also journal the deploy check's result.
 
 ## Hard limits for this routine
 
@@ -122,4 +133,4 @@ a configuration gap: journal it and do not retry.
 - The only outbound call besides GitHub is the deploy hook POST in step 3. Never write to the
   Worker.
 - Never edit `.github/`, `wrangler.toml`, `nuxt.config.ts`, `AGENTS.md` or `.claude/`, and
-  never edit a path outside the matched row.
+  never edit a path outside the matched row except in a PR held for scope (step 5 › Holds).
