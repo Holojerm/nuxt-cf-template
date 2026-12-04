@@ -84,7 +84,8 @@ export function watchForViolations(page: Page): ViolationWatcher {
 
       const consoleErrors = recorder.messages
         .filter((message) => message.type() === 'error')
-        .map((message) => message.text())
+        // The URL, because a bare "Failed to load resource" names no resource.
+        .map((message) => `${message.text()} (${message.location().url || 'no url'})`)
 
       expect(consoleErrors, 'console errors on a signed-in page').toEqual([])
       expect(recorder.pageErrors.map(String), 'uncaught page errors on a signed-in page').toEqual(
