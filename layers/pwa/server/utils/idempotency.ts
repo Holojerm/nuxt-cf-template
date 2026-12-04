@@ -44,7 +44,7 @@ export async function idempotent<T>(
   const outcome = await runIdempotent(db, { userId, key }, work, () => getResponseStatus(event))
   if (outcome.state === 'busy') {
     // `Retry-After` is what tells the outbox to keep the write and try again.
-    setResponseHeader(event, 'Retry-After', 2)
+    setResponseHeader(event, 'Retry-After', '2')
     throw createError({ statusCode: 409, message: 'This request is already being handled' })
   }
   if (outcome.state === 'replayed') {

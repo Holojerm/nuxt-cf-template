@@ -215,7 +215,7 @@ describe('idempotent', () => {
     const { work, runs } = counter()
     const request = event({ 'idempotency-key': KEY })
     await expect(run(request, ADA, work)).rejects.toMatchObject({ statusCode: 409 })
-    expect(request.sent).toEqual({ 'Retry-After': 2 })
+    expect(request.sent).toEqual({ 'Retry-After': '2' })
     expect(runs()).toBe(0)
   })
 

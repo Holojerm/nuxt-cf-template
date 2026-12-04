@@ -592,6 +592,13 @@ export default defineNuxtConfig({
   // Nitro — Cloudflare Workers preset for production build
   nitro: {
     preset: 'cloudflare_module',
+    // Nitro 3 runs dev in Miniflare by default, which fails to load the bundle
+    // (`node:process`); the Node runner is what Nitro 2's dev server was, and
+    // NuxtHub still gives it D1, KV and R2.
+    devServer: { runner: 'node-worker' },
+    // @nuxt/content declares its collections in .nuxt/content/types.d.ts, which
+    // Nitro 3's server tsconfig does not pick up on its own.
+    typescript: { tsConfig: { include: ['./content/types.d.ts'] } },
     experimental: {
       // Turns on Nitro's task layer: server/tasks/ is scanned, `defineTask` is
       // auto-imported, and `import.meta._tasks` becomes true — which is the
@@ -605,13 +612,6 @@ export default defineNuxtConfig({
     // of this file (so /api/status can report the same map) — the rules for
     // keeping it in step with wrangler.toml are written there.
     scheduledTasks: SCHEDULED_TASKS,
-
-    // Nitro tree-shakes every module not listed here as side-effect-free. The
-    // passkey stack (@simplewebauthn/server → @peculiar/x509 → tsyringe) needs
-    // the bare `import 'reflect-metadata'` to run; dropped, the Worker throws
-    // "tsyringe requires a reflect polyfill" at startup and serves nothing.
-    // Nitro's own defaults are merged in, not replaced.
-    moduleSideEffects: ['reflect-metadata'],
   },
 
   compatibilityDate: '2025-09-01',
