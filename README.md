@@ -1346,7 +1346,9 @@ what makes a post look like the rest of the app.
 
 ## Feedback loop
 
-PostHog (wired in [`app/plugins/posthog.client.ts`](./app/plugins/posthog.client.ts)) tells you what users **did** — autocapture, session replay, exceptions, heatmaps, dead clicks, web vitals, all proxied same-origin through `/ingest` so ad blockers can't drop it. Empty `NUXT_PUBLIC_POSTHOG_KEY` = the whole thing no-ops.
+PostHog (wired in [`app/plugins/posthog.client.ts`](./app/plugins/posthog.client.ts)) tells you what users **did** — autocapture, exceptions, heatmaps, dead clicks, web vitals, all proxied same-origin through `/ingest` so ad blockers can't drop it. Empty `NUXT_PUBLIC_POSTHOG_KEY` = the whole thing no-ops.
+
+It runs **cookieless** by default, so the app needs no consent banner: nothing is stored in the browser, visitors are counted with a server-side hash that resets daily, and signed-in users are still identified. That costs session replay and cross-day identity for anonymous visitors. Turn on **Settings › Project › Web analytics › Enable cookieless tracking** in PostHog before deploying with a key, or PostHog drops every event. `NUXT_PUBLIC_POSTHOG_COOKIELESS = "false"` switches back to cookies and replay.
 
 This section is the other half: what users **said**.
 
