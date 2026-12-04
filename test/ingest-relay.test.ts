@@ -20,8 +20,8 @@ const h3 = vi.hoisted(() => ({
   sendProxy: vi.fn(async (_event: unknown, _target: string, _opts: unknown) => 'proxied'),
 }))
 
-vi.mock('h3', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('h3')>()),
+vi.mock('nitro/h3', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('nitro/h3')>()),
   getRequestHeaders: () => h3.headers,
   readRawBody: async () => h3.body,
   sendProxy: h3.sendProxy,

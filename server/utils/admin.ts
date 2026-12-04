@@ -13,7 +13,7 @@
 // Grant it with: UPDATE users SET role = 'admin' WHERE email = '…';
 
 import { eq } from 'drizzle-orm'
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 
 export async function requireAdmin(event: H3Event): Promise<{ id: string; email: string }> {
   const { user } = await requireUserSession(event)

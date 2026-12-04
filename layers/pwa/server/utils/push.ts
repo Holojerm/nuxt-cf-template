@@ -3,7 +3,7 @@
 // itself go to ops_events and fleet, never here.
 
 import { db } from '@nuxthub/db'
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 
 import { logEvent } from '#server/utils/log'
 import type { PushMessage } from '../../shared/utils/push'
