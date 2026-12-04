@@ -63,6 +63,24 @@ is a draft the owner readies.
      deletion) and adds no migration.
    - Step 6 left nothing under `needs-owner`: a piece left for the owner means the owner
      reads the PR. Pieces that are only "not carried" do not hold it.
+   - Every CI, merge-queue or routine file the sync changes ends byte-identical to the
+     template commit you synced to. Such a file was reviewed when the owner merged it in the
+     template, so hard rule 5 does not hold it. The check, run from the sync branch with the
+     template commit fetched (`git fetch <template url> <template sha>`):
+
+     ```bash
+     git diff --name-only origin/<default> HEAD -- .github .mergify.yml .claude/routines \
+         ':!.claude/routines/routines.config.md' |
+       while read -r p; do git diff --quiet <template sha> HEAD -- "$p" || echo "$p"; done
+     ```
+
+     Each path it prints holds the PR (name it): the fork's own change survives in it, or the
+     merge conflicted there and you resolved it. So does a path the merge conflicted on that
+     you resolved to the template's version, since that drops the fork's own change. Two files never match the template and do not
+     hold it: `routines.config.md`, which holds the fork's own values (the command skips it;
+     carry a new template key into it as a placeholder, and never change a value the fork
+     set), and a fork's own routine definition whose only change is step 4's model-tier
+     conversion, which `routines:check` verifies.
 8. Journal the PR link, the template range synced, and anything left out.
 
 ## Hard limits for this routine
