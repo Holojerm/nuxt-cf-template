@@ -339,6 +339,20 @@ export default defineNuxtConfig({
   },
 
   hooks: {
+    // NuxtHub adds `nodejs_compat` to the module-level Wrangler config, which
+    // Nitro 3 concatenates with wrangler.toml's flags. The generated
+    // .output/server/wrangler.json then names the flag twice and workerd
+    // refuses to start ("Compatibility flag specified multiple times").
+    // wrangler.toml already carries it, so drop the module's copy.
+    'nitro:config'(config) {
+      const wrangler = config.cloudflare?.wrangler
+      if (wrangler?.compatibility_flags) {
+        wrangler.compatibility_flags = wrangler.compatibility_flags.filter(
+          (flag) => flag !== 'nodejs_compat',
+        )
+      }
+    },
+
     // /design-system is the dev-only style guide (app/pages/design-system.vue)
     // used to verify DESIGN.md changes actually landed. Strip it from the
     // production route table so it never ships to users.
