@@ -260,6 +260,10 @@ export default defineNuxtConfig({
   // so dev renders originals and production transforms them.
   $development: {
     image: { provider: 'none' },
+    // `nuxt dev` runs on Nitro 3's Node runner, which has no Cloudflare
+    // bindings, and NuxtHub's R2 driver needs a `BLOB` one: every upload would
+    // 500. Dev keeps blobs on disk instead.
+    hub: { blob: { driver: 'fs', dir: '.data/blob' } },
   },
 
   ui: {
