@@ -23,7 +23,7 @@ that arrives already shaped as an issue.
 2. Read new rows per `_shared.md` › Reading production D1:
 
    ```sql
-   SELECT id, kind, message, rating, path, replay_url, user_id, created_at
+   SELECT id, kind, message, rating, path, user_id, created_at
      FROM feedback WHERE status = 'new' ORDER BY created_at DESC LIMIT 50
    ```
 
@@ -34,7 +34,7 @@ that arrives already shaped as an issue.
 4. For each row:
    - **Bugs** (`kind = 'bug'`, or a message describing something broken): search open issues
      first. If it's new, file one — title from the symptom, body quoting the message, plus
-     `path`, the PostHog replay link, and the feedback id. Label `bug` + `from-feedback`.
+     `path` and the feedback id. Label `bug` + `from-feedback`.
      If it duplicates an open issue, comment on that issue with the new report and the count.
    - **Ideas / feature requests**: file or comment on an `enhancement` issue, labeled
      `from-feedback`. Don't file one issue per enthusiastic user — consolidate.

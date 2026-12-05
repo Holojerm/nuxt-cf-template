@@ -204,6 +204,13 @@
       "when": 1795491533020,
       "tag": "0028_quiet_loki",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1796437137166,
+      "tag": "0029_broken_amphibian",
+      "breakpoints": true
     }
   ]
 }

@@ -218,15 +218,6 @@ useSeo({
             <span v-else-if="item.email" class="font-mono">{{ item.email }}</span>
             <span v-else>anonymous</span>
             <ULink
-              v-if="item.replayUrl"
-              :to="item.replayUrl"
-              target="_blank"
-              rel="noopener"
-              class="text-primary underline underline-offset-2"
-            >
-              session replay
-            </ULink>
-            <ULink
               v-if="item.issueUrl"
               :to="item.issueUrl"
               target="_blank"

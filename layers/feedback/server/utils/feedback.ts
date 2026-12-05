@@ -52,19 +52,6 @@ export const feedbackSubmissionSchema = z.object({
   /** Reply-to address — only meaningful for signed-out submitters. */
   email: z.email().max(320).nullish(),
   path: z.string().max(512).nullish(),
-  /**
-   * PostHog session replay deep link, from useFeedback() on the client.
-   *
-   * https only: this is a public endpoint, so the body is whatever a stranger
-   * sends, and the admin console renders this value as a link — a
-   * `javascript:` URI here would run in the operator's session on click. Not
-   * pinned to `posthogHost`, which is the ingest host, not the dashboard host
-   * replay links point at.
-   */
-  replayUrl: z
-    .url({ protocol: /^https$/ })
-    .max(1000)
-    .nullish(),
   posthogDistinctId: z.string().max(200).nullish(),
   /**
    * Solved Turnstile challenge, sent only by anonymous submitters and only when
@@ -127,7 +114,6 @@ export async function recordFeedback(
       rating: input.rating ?? null,
       email: input.email ?? null,
       path: input.path ?? null,
-      replayUrl: input.replayUrl ?? null,
       posthogDistinctId: input.posthogDistinctId ?? null,
       userId: context.userId ?? null,
       ipHash: context.ipHash ?? null,
@@ -171,7 +157,6 @@ export interface FleetFeedbackItem {
   message: string
   rating: number | null
   path: string | null
-  replayUrl: string | null
   status: string
   issueUrl: string | null
   repliedAt: string | null
@@ -203,7 +188,6 @@ export async function listFleetFeedback(
     message: row.message,
     rating: row.rating,
     path: row.path,
-    replayUrl: row.replayUrl,
     status: row.status,
     issueUrl: row.issueUrl,
     repliedAt: row.repliedAt?.toISOString() ?? null,

@@ -1,0 +1,1 @@
+ALTER TABLE `feedback` DROP COLUMN `replay_url`; -- destructive-ok: replay was never on, so the column holds only nulls or dead links. The previous Worker's feedback routes fail between migrate and deploy.
