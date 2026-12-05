@@ -20,7 +20,7 @@ Supported: `sync`, `status`, `enable <name>`, `disable <name>`, `run <name>`.
    The repo is an operator repo when `routines.config.md` › Operator has Mode `grow` and no
    placeholder left in its table.
 4. Fetch existing routines with `RemoteTrigger {action: "list"}`. A definition file matches an
-   existing routine by exact name `<repo>-<file-stem>` (e.g. `sysdesign-prep-issue-triage`).
+   existing routine by exact name `<repo>-<file-stem>` (e.g. `drawthesystem-issue-triage`).
 
 ## sync
 
