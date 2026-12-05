@@ -22,6 +22,12 @@ export type PriceCatalogue = Readonly<Record<string, PriceEntry>>
  * The `NUXT_PUBLIC_STRIPE_PRICE_*` ids. layers/billing/app/utils/plans.ts renders
  * the monthly plan and the pass; yearly is for an app whose owner has made an
  * exception to "monthly only", and the template shows no card for it.
+ *
+ * An app that sells the same product at a second price (a lower one for a
+ * further household, say) declares its own key in `runtimeConfig.public`, named
+ * after the plan with a suffix: `stripePriceMonthlyFurther`, which Nuxt fills
+ * from the env var of the same name in NUXT_PUBLIC_ form. Every such key is in
+ * the catalogue, and `priceForPlan(config, 'monthly', 'further')` picks it.
  */
 export interface PriceConfig {
   stripePriceMonthly?: string
@@ -31,36 +37,50 @@ export interface PriceConfig {
 
 export type PlanId = 'monthly' | 'yearly' | 'pass'
 
+const PLAN_KEY: Record<PlanId, string> = {
+  monthly: 'stripePriceMonthly',
+  yearly: 'stripePriceYearly',
+  pass: 'stripePricePass',
+}
+// `stripePriceMonthly`, or that plus a suffix that starts a new word:
+// `stripePriceMonthlyFurther` is a monthly price, `stripePriceMonthlyish` is not.
+const PRICE_KEY = /^stripePrice(Monthly|Yearly|Pass)(?:[A-Z0-9][A-Za-z0-9]*)?$/
+const KIND: Record<string, PriceKind> = {
+  Monthly: 'subscription',
+  Yearly: 'subscription',
+  Pass: 'pass',
+}
+
 /**
  * Monthly and yearly are subscriptions, the pass is a one-time charge; that
  * split mirrors `recurring` on the plans in layers/billing/app/utils/plans.ts. Every price
- * unlocks the one `productKey`: a fork selling a second product adds a
+ * unlocks the one `productKey`: a second price for the same product is a
+ * suffixed key (see PriceConfig); a fork selling a second product adds a
  * config key and a row here, not a branch on metadata.
  */
 export function priceCatalogue(config: PriceConfig, productKey = 'default'): PriceCatalogue {
-  const configured: [string | undefined, PriceKind][] = [
-    [config.stripePriceMonthly, 'subscription'],
-    [config.stripePriceYearly, 'subscription'],
-    [config.stripePricePass, 'pass'],
-  ]
   const catalogue: Record<string, PriceEntry> = {}
-  for (const [id, kind] of configured) {
-    if (id) catalogue[id] = { kind, productKey }
+  for (const [key, id] of Object.entries(config)) {
+    const plan = PRICE_KEY.exec(key)?.[1]
+    if (plan && typeof id === 'string' && id) catalogue[id] = { kind: KIND[plan]!, productKey }
   }
   return catalogue
 }
 
-/** The price a plan sells, or null when it is not configured. */
+/**
+ * The price a plan sells, or null when it is not configured. `variant` names a
+ * suffixed key: `priceForPlan(config, 'yearly', 'further')` reads
+ * `stripePriceYearlyFurther`, and never falls back to the plain price.
+ */
 export function priceForPlan(
   config: PriceConfig,
   plan: PlanId,
+  variant = '',
 ): { priceId: string; kind: PriceKind } | null {
-  const priceId = {
-    monthly: config.stripePriceMonthly,
-    yearly: config.stripePriceYearly,
-    pass: config.stripePricePass,
-  }[plan]
-  if (!priceId) return null
+  const key = PLAN_KEY[plan] + variant.charAt(0).toUpperCase() + variant.slice(1)
+  if (!PRICE_KEY.test(key)) return null
+  const priceId = (config as Record<string, unknown>)[key]
+  if (typeof priceId !== 'string' || !priceId) return null
   return { priceId, kind: plan === 'pass' ? 'pass' : 'subscription' }
 }
 

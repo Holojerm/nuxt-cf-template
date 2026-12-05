@@ -121,6 +121,12 @@ export default defineNuxtConfig({
       // (monthly only, by rule); this is for an app whose owner has made the
       // exception, which adds its own card or page.
       stripePriceYearly: '',
+      // A second price for the same plan (a lower one for a further household,
+      // say) is the app's own key in its `runtimeConfig.public`, named after
+      // the plan with a suffix: `stripePriceMonthlyFurther`
+      // (NUXT_PUBLIC_STRIPE_PRICE_MONTHLY_FURTHER). The webhook grants for every
+      // `stripePrice{Monthly,Yearly,Pass}<Suffix>` key, and the app's checkout
+      // route picks one with priceForPlan(config.public, 'monthly', 'further').
     },
   },
 })
