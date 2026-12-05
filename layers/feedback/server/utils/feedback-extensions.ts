@@ -9,7 +9,7 @@
 // content ABOUT the app, not content IN it, the same distinction that keeps an
 // audit row about them from being erasable. So the message stays; what gets
 // scrubbed is the PII riding alongside it — `email`, `user_agent`, `ip_hash`,
-// the PostHog distinct id and the session-replay link.
+// and the PostHog distinct id.
 // `feedback.user_id` is not touched by default: it was never a foreign key
 // (see schema.ts), so once the `users` row is anonymized it already points at
 // nobody identifiable, and leaving it is what keeps "how many distinct people
@@ -45,7 +45,6 @@ export interface AdminUserFeedback {
   message: string
   rating: number | null
   path: string | null
-  replayUrl: string | null
   status: string
   issueUrl: string | null
   repliedAt: string | null
@@ -91,7 +90,6 @@ export function registerFeedbackExtensions(options: FeedbackExtensionOptions = {
           userAgent: null,
           ipHash: null,
           posthogDistinctId: null,
-          replayUrl: null,
           ...(options.anonymiseUserId ? { userId: null } : {}),
         })
         .where(eq(tables.feedback.userId, userId)),
@@ -128,7 +126,6 @@ export function registerFeedbackExtensions(options: FeedbackExtensionOptions = {
         message: row.message,
         rating: row.rating,
         path: row.path,
-        replayUrl: row.replayUrl,
         status: row.status,
         issueUrl: row.issueUrl,
         repliedAt: row.repliedAt?.toISOString() ?? null,

@@ -31,7 +31,6 @@ export default defineEventHandler(async (event) => {
       rating: item.rating,
       email: item.email,
       path: item.path,
-      replayUrl: item.replayUrl,
       userId: item.userId,
       status: item.status,
       issueUrl: item.issueUrl,

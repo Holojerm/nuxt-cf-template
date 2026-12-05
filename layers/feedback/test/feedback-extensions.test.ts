@@ -42,7 +42,6 @@ describe('account deletion', () => {
       userAgent: 'Mozilla/5.0',
       ipHash: 'abc123',
       posthogDistinctId: 'ph-123',
-      replayUrl: 'https://us.posthog.com/replay/abc',
     })
 
     expect((await deleteAccount(db, USER)).outcome).toBe('deleted')
@@ -53,7 +52,6 @@ describe('account deletion', () => {
     expect(row?.userAgent).toBeNull()
     expect(row?.ipHash).toBeNull()
     expect(row?.posthogDistinctId).toBeNull()
-    expect(row?.replayUrl).toBeNull()
     // Never a foreign key — left pointing at the now-anonymized account rather
     // than nulled, so "how many people gave feedback" survives.
     expect(row?.userId).toBe(USER)
