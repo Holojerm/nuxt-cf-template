@@ -32,6 +32,7 @@ describe('forwardedIngestHeaders', () => {
       'content-length': '128',
       'user-agent': 'Mozilla/5.0 (test)',
       'accept-language': 'en-US',
+      origin: 'https://app.example.com',
     })
 
     expect(headers).toEqual({
@@ -39,6 +40,7 @@ describe('forwardedIngestHeaders', () => {
       'content-length': '128',
       'user-agent': 'Mozilla/5.0 (test)',
       'accept-language': 'en-US',
+      origin: 'https://app.example.com',
     })
   })
 

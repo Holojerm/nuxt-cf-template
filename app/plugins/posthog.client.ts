@@ -58,7 +58,9 @@ export default defineNuxtPlugin((nuxtApp) => {
     // POST /api/feedback is the *telling* half, and lands in your own D1.
 
     // Dev traffic stays out of production analytics. Dropped in `before_send`
-    // because cookieless mode ignores `opt_out_capturing()`.
+    // because cookieless mode ignores `opt_out_capturing()`. This replaces the
+    // privacy scrubber's `before_send`, which is fine only because nothing is
+    // sent at all.
     ...(import.meta.dev ? { before_send: () => null } : {}),
   })
 
