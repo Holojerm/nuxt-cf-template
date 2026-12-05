@@ -29,6 +29,12 @@ export interface BillingE2e {
   /** Extra text on the unlocked page, checked in the one-time-pass case only; `null` skips it. */
   unlockedText: string | null
   /**
+   * Whether /account says what plan the account has (core's account page does).
+   * `false` = the product's account page says nothing about a plan, so the
+   * sentences the specs look for there are skipped.
+   */
+  accountPlan: boolean
+  /**
    * Sign `user` in on `request` (a fresh context; its cookie jar becomes the
    * session) and return the user id. `null` = the template's POST /api/auth/dev.
    * Takes a request context, not a page, because sign-in is cached per worker to
@@ -60,6 +66,7 @@ export const DEFAULT_BILLING_E2E: BillingE2e = {
   upsellPathPrefix: '/pricing',
   unlockedHeading: /Welcome back/,
   unlockedText: 'Get set up',
+  accountPlan: true,
   signIn: null,
   accessProbe: null,
 }

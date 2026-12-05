@@ -18,14 +18,21 @@ export interface PriceEntry {
 
 export type PriceCatalogue = Readonly<Record<string, PriceEntry>>
 
-/** The `NUXT_PUBLIC_STRIPE_PRICE_*` ids, the same two layers/billing/app/utils/plans.ts renders. */
+/**
+ * The `NUXT_PUBLIC_STRIPE_PRICE_*` ids. layers/billing/app/utils/plans.ts renders
+ * the monthly plan and the pass; yearly is for an app whose owner has made an
+ * exception to "monthly only", and the template shows no card for it.
+ */
 export interface PriceConfig {
   stripePriceMonthly?: string
+  stripePriceYearly?: string
   stripePricePass?: string
 }
 
+export type PlanId = 'monthly' | 'yearly' | 'pass'
+
 /**
- * Monthly is a subscription, the pass is a one-time charge; that
+ * Monthly and yearly are subscriptions, the pass is a one-time charge; that
  * split mirrors `recurring` on the plans in layers/billing/app/utils/plans.ts. Every price
  * unlocks the one `productKey`: a fork selling a second product adds a
  * config key and a row here, not a branch on metadata.
@@ -33,6 +40,7 @@ export interface PriceConfig {
 export function priceCatalogue(config: PriceConfig, productKey = 'default'): PriceCatalogue {
   const configured: [string | undefined, PriceKind][] = [
     [config.stripePriceMonthly, 'subscription'],
+    [config.stripePriceYearly, 'subscription'],
     [config.stripePricePass, 'pass'],
   ]
   const catalogue: Record<string, PriceEntry> = {}
@@ -42,14 +50,18 @@ export function priceCatalogue(config: PriceConfig, productKey = 'default'): Pri
   return catalogue
 }
 
-/** The price a plan on /pricing sells, or null when it is not configured. */
+/** The price a plan sells, or null when it is not configured. */
 export function priceForPlan(
   config: PriceConfig,
-  plan: 'monthly' | 'pass',
+  plan: PlanId,
 ): { priceId: string; kind: PriceKind } | null {
-  const priceId = plan === 'monthly' ? config.stripePriceMonthly : config.stripePricePass
+  const priceId = {
+    monthly: config.stripePriceMonthly,
+    yearly: config.stripePriceYearly,
+    pass: config.stripePricePass,
+  }[plan]
   if (!priceId) return null
-  return { priceId, kind: plan === 'monthly' ? 'subscription' : 'pass' }
+  return { priceId, kind: plan === 'pass' ? 'pass' : 'subscription' }
 }
 
 /** One priced item of a purchase: the price id and the product it belongs to. */
@@ -110,4 +122,32 @@ export function isForeignProduct(
     const owner = item.price?.product_id
     return typeof owner === 'string' && owner.length > 0 && owner !== productId
   })
+}
+
+/** The `runtimeConfig.billing` keys that choose how Checkout sells. */
+export interface CheckoutConfig {
+  managedPayments?: boolean
+  automaticTax?: boolean
+  shippingCountries?: string
+}
+
+/**
+ * How this app's Checkout sells, as createCheckoutSession takes it. Only an
+ * explicit `false` leaves Managed Payments, so a config without the key keeps
+ * selling as before. `shippingCountries` is a comma-separated list of ISO
+ * codes ("US" or "US,CA"), because an env var cannot hold an array.
+ */
+export function checkoutOptionsFromConfig(config: CheckoutConfig): {
+  managed: boolean
+  automaticTax: boolean
+  shippingCountries: string[]
+} {
+  return {
+    managed: config.managedPayments !== false,
+    automaticTax: config.automaticTax !== false,
+    shippingCountries: (config.shippingCountries ?? '')
+      .split(',')
+      .map((code) => code.trim().toUpperCase())
+      .filter((code) => /^[A-Z]{2}$/.test(code)),
+  }
 }

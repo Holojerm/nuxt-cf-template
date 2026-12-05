@@ -27,8 +27,8 @@
 // Nuxt only applies NUXT_* overrides to keys declared in runtimeConfig, so these
 // declarations ARE the env contract: NUXT_STRIPE_SECRET_KEY,
 // NUXT_STRIPE_WEBHOOK_SECRET, NUXT_STRIPE_PRODUCT_ID,
-// NUXT_PUBLIC_STRIPE_PRICE_PASS and NUXT_PUBLIC_STRIPE_PRICE_MONTHLY. Renaming
-// one orphans a live secret.
+// NUXT_PUBLIC_STRIPE_PRICE_PASS, NUXT_PUBLIC_STRIPE_PRICE_MONTHLY and
+// NUXT_PUBLIC_STRIPE_PRICE_YEARLY. Renaming one orphans a live secret.
 export default defineNuxtConfig({
   $meta: { name: 'billing' },
   runtimeConfig: {
@@ -94,6 +94,20 @@ export default defineNuxtConfig({
       // webhook was processed. Only differs when delivery lagged past the old
       // pass's end; true keeps the customer's overlap. Default: the wall clock.
       stackAtBilledAt: false,
+      // Sell through Stripe Managed Payments (Stripe, as Link, is the merchant
+      // of record). Digital products only. Turn it off for an app that sells
+      // something posted: ordinary Checkout, with this account as the seller.
+      managedPayments: true,
+      // Ordinary Checkout only: Stripe Tax works out the tax. It needs a head
+      // office address under Settings › Tax in Stripe (test mode and live mode
+      // each have their own) and a tax code on the product, and refuses the
+      // session without them.
+      automaticTax: true,
+      // Ordinary Checkout only: ISO country codes Checkout may post to, comma
+      // separated ("US" or "US,CA"). Empty = no shipping address is asked for.
+      // The address reaches the app through registerCheckoutCompletedHandler()
+      // (layers/billing/server/utils/checkout-completed.ts).
+      shippingCountries: '',
     },
     public: {
       // Stripe price IDs (price_…) for the plans on /pricing. Kept in config
@@ -103,6 +117,10 @@ export default defineNuxtConfig({
       // needs a tax code Managed Payments accepts (SaaS, personal use).
       stripePriceMonthly: '',
       stripePricePass: '',
+      // A subscription billed once a year. The template shows no yearly plan
+      // (monthly only, by rule); this is for an app whose owner has made the
+      // exception, which adds its own card or page.
+      stripePriceYearly: '',
     },
   },
 })

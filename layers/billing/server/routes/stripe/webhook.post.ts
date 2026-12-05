@@ -24,10 +24,16 @@
 // handler in core's server/utils/billing-outcome.ts instead of being called
 // from here.
 //
+// A finished Checkout Session gets two things before that: a subscription
+// bought with "do not renew" has its renewal switched off (applyRenewalChoice),
+// and the session goes to the app's own handlers
+// (layers/billing/server/utils/checkout-completed.ts), which is how an app
+// that posts goods learns the address.
+//
 // ── What raises an ops alert ─────────────────────────────────────────────────
 // Every way this endpoint can drop or fail to apply a delivery that Stripe
 // believes it made: unset secret or key (503), rejected signature (401),
-// unreadable payload (400), a Stripe lookup that failed (502), and the four
+// unreadable payload (400), a Stripe call that failed (502), and the four
 // outcomes that grant nothing for a reason someone should look at: an
 // adjustment matching no entitlement, an unknown user, no user at all, and an
 // unrecognised price. Expected traffic (duplicates, stale and reordered events,
@@ -100,8 +106,21 @@ export default defineEventHandler(async (event) => {
   }
 
   const client = { secretKey, apiBase: config.stripe.apiBase }
+  const checkout = readCompletedCheckout(parsed.data)
   let billingEvent: BillingEvent | null
   try {
+    // Only on `completed`: a delayed payment settling days later must not undo
+    // a renewal the customer has since turned on.
+    if (
+      checkout?.subscriptionId &&
+      checkout.metadata.renew === RENEW_OFF &&
+      parsed.data.type === 'checkout.session.completed'
+    ) {
+      await applyRenewalChoice({
+        ...client,
+        subscriptionId: checkout.subscriptionId,
+      })
+    }
     billingEvent = await normalizeStripeEvent(parsed.data, {
       lineItems: (sessionId) => listCheckoutLineItems({ ...client, sessionId }),
       paymentRefs: (paymentIntentId) => findPaymentRefs({ ...client, paymentIntentId }),
@@ -126,6 +145,8 @@ export default defineEventHandler(async (event) => {
     })
     throw createError({ statusCode: 502, message: 'Could not reach Stripe' })
   }
+  if (checkout) await runCheckoutCompletedHandlers({ db, checkout }, pathForLog(event.path))
+
   // An event type the layer does not act on, or a subscription whose first
   // payment never completed: acknowledged so Stripe doesn't retry it.
   if (!billingEvent) return { received: true }
