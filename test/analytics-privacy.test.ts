@@ -127,7 +127,8 @@ describe('sanitizeAnalyticsProperties', () => {
 // than a literal buried in a plugin.
 
 /** Options that would store something in the browser or record the screen. */
-const STORAGE_OR_REPLAY = /^\s*(persistence|cookieless_mode|session_recording|disable_session_recording|enable_recording_console_log|disable_persistence)\s*:/m
+const STORAGE_OR_REPLAY =
+  /^\s*(persistence|cookieless_mode|session_recording|disable_session_recording|enable_recording_console_log|disable_persistence)\s*:/m
 
 describe('ANALYTICS_PRIVACY_OPTIONS', () => {
   it('stores nothing in the browser, so no app needs a consent banner', () => {

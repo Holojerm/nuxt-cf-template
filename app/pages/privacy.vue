@@ -153,9 +153,9 @@ useSeo({
         <p>
           One cookie holds your sealed, encrypted session — it's what keeps you signed in, and the
           app doesn't work without it. A short-lived cookie also remembers which page you were
-          heading to when you signed in.
-          Analytics store nothing in your browser: visits are counted with a daily hash that can't
-          follow you from one day to the next. We don't set advertising or cross-site tracking cookies.
+          heading to when you signed in. Analytics store nothing in your browser: visits are counted
+          with a daily hash that can't follow you from one day to the next. We don't set advertising
+          or cross-site tracking cookies.
         </p>
       </section>
 
