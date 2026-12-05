@@ -417,3 +417,32 @@ route-union response type against the callback's type parameter and it gives up 
 Fix: give that `$fetch` an explicit type argument so TS skips route-union inference —
 `$fetch<unknown>(…)` when the caller ignores the result, or the real response type when it
 reads it. A plain `await $fetch(...)` statement is fine as-is.
+
+## Two test files that `vi.mock` one module differently: the first to load a dependant wins
+
+`vitest.config.ts` sets `isolate: false`, so every test file a worker runs shares one module
+graph. `vi.mock` only replaces what is imported after it runs: a module that depends on the
+mocked one is bound to whichever mock was live when it was first evaluated, and stays bound to
+it for every later file in that worker. So when file A mocks `#server/utils/posthog` as a no-op
+and file B mocks it with a recorder and asserts on what it recorded, B passes only if A did not
+load the module under test first. Locally that depends on file order and worker split, so a
+full run can pass at home and fail in CI. First seen in dearmantel-weddings#35: CI ran another
+hosted test first, and hosted-weddings.test.ts saw no capture.
+
+A file that asserts on its own mock of a module that another file also mocks must load the
+module under test fresh, after its `vi.mock` calls:
+
+```ts
+vi.mock('#server/utils/posthog', () => ({
+  captureServerEvent: async (capture: Capture) => void captured.push(capture),
+}))
+
+// Another file may have loaded hosted-weddings.ts against its own posthog mock.
+vi.resetModules()
+const { createHostedWedding } = await import('../server/utils/hosted-weddings')
+```
+
+A static `import` will not do: it is hoisted above `vi.resetModules()`. Mocks that only stand
+in for a binding (every `@nuxthub/db` mock pointing at `env.DB`) are interchangeable and need
+none of this. To flush out order dependence, run `bunx vitest run --sequence.shuffle
+--sequence.seed=<n>` with a few seeds.
