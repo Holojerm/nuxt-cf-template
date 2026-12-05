@@ -23,7 +23,7 @@ const REPO = { provider_type: 'github', repo_id: '42', repo_name: 'my-app', bran
 const APP: BuildConfig = {
   git_repository: REPO,
   production_settings: {
-    build_command: 'bun run typecheck && bun run build',
+    build_command: 'bun run build',
     deploy_command: 'bun run deploy:ci',
     build_token_uuid: 'token-1',
     root_directory: '/',
