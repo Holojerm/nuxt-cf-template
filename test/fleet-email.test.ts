@@ -20,24 +20,25 @@ const send = (userId: string, stepId: string, sentDaysAgo: number, subjectKey = 
   sentAt: daysAgo(sentDaysAgo),
 })
 
-describe('collectFleetEmail', () => {
-  beforeEach(async () => {
-    await env.DB.exec('DELETE FROM lifecycle_sends')
-    await env.DB.exec('DELETE FROM subscriber_sends')
-    await env.DB.exec('DELETE FROM announcement_runs')
-    await env.DB.exec('DELETE FROM email_subscribers')
-    await env.DB.exec('DELETE FROM users')
-    await db.insert(schema.users).values(
-      ['a', 'b', 'c'].map((id) => ({
-        id,
-        email: `${id}@example.com`,
-        name: id,
-        createdAt: daysAgo(60),
-        updatedAt: daysAgo(60),
-      })),
-    )
-  })
+// File-level, so every describe has the users its sends point at in any test order.
+beforeEach(async () => {
+  await env.DB.exec('DELETE FROM lifecycle_sends')
+  await env.DB.exec('DELETE FROM subscriber_sends')
+  await env.DB.exec('DELETE FROM announcement_runs')
+  await env.DB.exec('DELETE FROM email_subscribers')
+  await env.DB.exec('DELETE FROM users')
+  await db.insert(schema.users).values(
+    ['a', 'b', 'c'].map((id) => ({
+      id,
+      email: `${id}@example.com`,
+      name: id,
+      createdAt: daysAgo(60),
+      updatedAt: daysAgo(60),
+    })),
+  )
+})
 
+describe('collectFleetEmail', () => {
   it('is zero with no steps on an empty ledger', async () => {
     expect(await collectFleetEmail(db, NOW)).toEqual({
       windowDays: 28,
@@ -84,13 +85,6 @@ describe('collectFleetEmail', () => {
 })
 
 describe('collectFleetEmail with announcements and subscribers', () => {
-  beforeEach(async () => {
-    await env.DB.exec('DELETE FROM lifecycle_sends')
-    await env.DB.exec('DELETE FROM subscriber_sends')
-    await env.DB.exec('DELETE FROM announcement_runs')
-    await env.DB.exec('DELETE FROM email_subscribers')
-  })
-
   it('sums an announcement over accounts and subscribers, and reports the cap and the list', async () => {
     await db.insert(schema.lifecycleSends).values([send('a', 'announcement.exports', 2)])
     await db.insert(schema.subscriberSends).values([

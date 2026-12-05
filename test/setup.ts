@@ -7,6 +7,11 @@
 // are emptied too. A freshly migrated database is expected to hold no rows: a migration
 // that seeds rows would have them deleted here, and needs those rows written back.
 //
+// The shared graph also means the first file to load a module fixes which `vi.mock` of its
+// dependencies it sees. A file that asserts on its own mock of a module another file also
+// mocks calls `vi.resetModules()` and then `await import()`s the module under test
+// (.claude/docs/gotchas.md › Two test files that `vi.mock` one module differently).
+//
 // The migration list is injected as env.TEST_MIGRATIONS by vitest.config.ts
 // (readD1Migrations reads server/db/migrations at config time, in Node, since workerd has
 // no filesystem). applyD1Migrations skips the ones d1_migrations already lists, so they
