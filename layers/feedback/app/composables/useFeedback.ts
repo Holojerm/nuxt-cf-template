@@ -2,8 +2,7 @@
 //
 // Submitting posts to /api/feedback (public — signed-out visitors included) and
 // enriches the payload with the two things only the browser knows: the route
-// the user is on, and their PostHog identity + a deep link to the session
-// replay of this exact moment. The server does the PostHog capture, so a
+// the user is on, and their PostHog identity. The server does the PostHog capture, so a
 // blocked SDK can never lose the event and it can't be double-counted.
 //
 // Programmatic prompts (post-cancellation "why did you leave?", post-onboarding
@@ -37,17 +36,6 @@ export function useFeedback() {
     return useNuxtApp().$posthog as PostHog | undefined
   }
 
-  /** Cookieless mode keeps no session, so there is no replay to link to. */
-  function cookieless(): boolean {
-    return posthog()?.config.cookieless_mode === 'always'
-  }
-
-  /** Deep link to the replay of what the user was doing, if recording is on. */
-  function sessionReplayUrl(): string | null {
-    if (cookieless()) return null
-    return posthog()?.get_session_replay_url({ withTimestamp: true }) ?? null
-  }
-
   /** The visitor's PostHog id, or null for the shared cookieless placeholder. */
   function distinctId(): string | null {
     const id = posthog()?.get_distinct_id() ?? null
@@ -71,7 +59,6 @@ export function useFeedback() {
           // live credential. The query is worth keeping (a bug report about
           // /pricing?plan=yearly needs it); the token is not.
           path: scrubUrl(route.fullPath),
-          replayUrl: sessionReplayUrl(),
           posthogDistinctId: distinctId(),
           turnstileToken: payload.turnstileToken || null,
         },
@@ -87,5 +74,5 @@ export function useFeedback() {
     }
   }
 
-  return { submit, pending, error, sessionReplayUrl }
+  return { submit, pending, error }
 }

@@ -11,7 +11,6 @@ import { describe, expect, it } from 'vitest'
 
 import {
   ANALYTICS_PRIVACY_OPTIONS,
-  posthogStorageOptions,
   REDACTED,
   sanitizeAnalyticsProperties,
   scrubUrl,
@@ -123,84 +122,39 @@ describe('sanitizeAnalyticsProperties', () => {
 })
 
 // ── The init options, because a missing flag is silent ──────────────────────
-// `sanitize_properties` does not run for session replay. posthog-js returns
-// early from `calculateEventProperties` for `$snapshot`, BEFORE the hook — and
-// rrweb's Meta event, emitted with every full snapshot, carries
-// `window.location.href` including the fragment. So a replay of a magic-link
-// sign-in recorded the live token even with the sanitizer in place.
-//
-// Nothing about that failure is visible from the app: the recording looks fine,
-// the sanitizer is demonstrably working on ordinary events, and the token is
-// only there if you open the replay and read the URL bar it drew. Which is why
-// the options are a value that can be asserted rather than a literal buried in
-// a plugin.
+// A cookie that sneaks back in, or a replay that starts recording, looks fine
+// from inside the app. So the options are a value that can be asserted rather
+// than a literal buried in a plugin.
+
+/** Options that would store something in the browser or record the screen. */
+const STORAGE_OR_REPLAY =
+  /^\s*(persistence|cookieless_mode|session_recording|disable_session_recording|enable_recording_console_log|disable_persistence)\s*:/m
 
 describe('ANALYTICS_PRIVACY_OPTIONS', () => {
-  it('disables URL-hash capture, the only switch replay honours', () => {
-    // The fragment is where every credential in this app lives.
+  it('stores nothing in the browser, so no app needs a consent banner', () => {
+    expect(ANALYTICS_PRIVACY_OPTIONS.cookieless_mode).toBe('always')
+  })
+
+  it('never records a session replay', () => {
+    expect(ANALYTICS_PRIVACY_OPTIONS.disable_session_recording).toBe(true)
+  })
+
+  it('keeps credentials out of captured URLs', () => {
+    // The fragment is where the magic-link token lives.
     expect(ANALYTICS_PRIVACY_OPTIONS.disable_capture_url_hashes).toBe(true)
-  })
-
-  it('scrubs the query form off recorded network requests too', () => {
-    // The hash flag does not touch query strings, and the unsubscribe link's
-    // signed token is a query parameter by RFC 8058's requirement.
-    const mask = ANALYTICS_PRIVACY_OPTIONS.session_recording.maskCapturedNetworkRequestFn
-    const masked = mask({
-      name: `https://app.example.com/auth/verify?token=${TOKEN}`,
-      entryType: 'resource',
-      startTime: 0,
-      duration: 1,
-    } as never)
-
-    expect(JSON.stringify(masked)).not.toContain(TOKEN)
-    // Everything else about the entry survives — this masks a URL, it does not
-    // drop the request.
-    expect(masked).toMatchObject({ entryType: 'resource', duration: 1 })
-  })
-
-  it('leaves a request with no name untouched rather than throwing', () => {
-    const mask = ANALYTICS_PRIVACY_OPTIONS.session_recording.maskCapturedNetworkRequestFn
-    expect(() => mask({ entryType: 'resource', startTime: 0, duration: 1 } as never)).not.toThrow()
-  })
-
-  it('still carries the sanitizer and the replay masking rules', () => {
-    // All three live in one object precisely so they cannot be half-applied by
-    // someone editing the plugin's session_recording block in isolation.
     expect(ANALYTICS_PRIVACY_OPTIONS.sanitize_properties).toBe(sanitizeAnalyticsProperties)
-    expect(ANALYTICS_PRIVACY_OPTIONS.session_recording.maskAllInputs).toBe(true)
-    expect(ANALYTICS_PRIVACY_OPTIONS.session_recording.maskTextSelector).toBe('[data-private]')
   })
 
-  it('is actually spread into posthog.init — not merely exported', () => {
-    // The object is only worth anything if the plugin uses it, and the plugin
-    // cannot be imported here (it calls Nuxt composables at module scope). Its
-    // source is the next best witness, and it fails loudly if someone
-    // reintroduces a literal session_recording block alongside the spread.
+  it('is spread into posthog.init, and nothing in the plugin overrides it', () => {
+    // The plugin cannot be imported here (it calls Nuxt composables at module
+    // scope), so its source is the witness. A storage or replay key written
+    // into the plugin itself would override the spread.
     expect(PLUGIN_SOURCE).toContain('...ANALYTICS_PRIVACY_OPTIONS')
-    expect(PLUGIN_SOURCE).not.toMatch(/^\s*session_recording:/m)
+    expect(PLUGIN_SOURCE).not.toMatch(STORAGE_OR_REPLAY)
   })
 })
 
-describe('posthogStorageOptions', () => {
-  it('stores nothing in the browser and records no replay when cookieless', () => {
-    expect(posthogStorageOptions(true)).toEqual({
-      cookieless_mode: 'always',
-      disable_session_recording: true,
-    })
-  })
-
-  it('leaves the SDK defaults alone when cookies are on', () => {
-    expect(posthogStorageOptions(false)).toEqual({})
-  })
-
-  it('is spread into posthog.init after the privacy options, so it wins', () => {
-    const privacy = PLUGIN_SOURCE.indexOf('...ANALYTICS_PRIVACY_OPTIONS')
-    const storage = PLUGIN_SOURCE.indexOf(
-      '...posthogStorageOptions(config.public.posthogCookieless)',
-    )
-    expect(storage).toBeGreaterThan(privacy)
-  })
-
+describe('the PostHog plugin', () => {
   it('drops dev traffic in before_send, since cookieless mode ignores opt-out', () => {
     expect(PLUGIN_SOURCE).toContain('before_send: () => null')
     expect(PLUGIN_SOURCE).not.toMatch(/\.opt_out_capturing\(/)
