@@ -10,10 +10,12 @@ import {
   setBillingNotify,
   setSkipUndeliverableRecipients,
 } from '../server/utils/billing-notifications'
+import { clearCheckoutCompletedHandlersForTest } from '../server/utils/checkout-completed'
 import { setPassDays, setStackAtBilled } from '../server/utils/entitlements'
 
 afterAll(() => {
   clearUnknownUserExpectationsForTest()
+  clearCheckoutCompletedHandlersForTest()
   setPassDays(30)
   setStackAtBilled(false)
   setBillingNotify(true)

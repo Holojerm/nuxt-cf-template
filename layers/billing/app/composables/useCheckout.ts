@@ -32,8 +32,15 @@ export function useCheckout() {
    * denominator, so anything that changes which plan a person clicks has to
    * travel on THAT event or the variant cannot be joined to the outcome.
    * Strings only, merged into one event.
+   *
+   * @param options `renew: false` buys one period of a subscription plan that
+   * does not renew. Left out, a subscription renews.
    */
-  async function startCheckout(plan: 'monthly' | 'pass', context: Record<string, string> = {}) {
+  async function startCheckout(
+    plan: 'monthly' | 'yearly' | 'pass',
+    context: Record<string, string> = {},
+    options: { renew?: boolean } = {},
+  ) {
     // The funnel's denominator, and deliberately the first thing that happens:
     // counting from anything later would exclude the people who never got a
     // checkout at all.
@@ -47,7 +54,10 @@ export function useCheckout() {
     try {
       const { url } = await $fetch<{ url: string }>('/api/billing/checkout', {
         method: 'POST',
-        body: { plan },
+        body: {
+          plan,
+          ...(options.renew === undefined ? {} : { renew: options.renew }),
+        },
       })
       await navigateTo(url, { external: true })
       return true
