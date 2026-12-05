@@ -162,7 +162,7 @@ CI/CD runs on [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/b
 2. Go to **Settings → Build → Connect** and pick this repository.
 3. Configure two build triggers:
    - **Production branch `main`**:
-     - **Build command**: `bun run typecheck && bun run build`
+     - **Build command**: `bun run build` (the merge queue already ran `bun run ci` on the tree that lands)
      - **Deploy command**: `bun run deploy:ci`. This checks the Worker has every secret
        `fleet.json` › `secrets` names (`deploy:secrets`), applies pending D1 migrations to
        production, deploys, then runs `deploy:smoke` (fails the build if `/` or `/api/health`
@@ -202,7 +202,7 @@ to, and one installation links to one account. A fork whose Worker lives in anot
 same two triggers from `.github/workflows/deploy.yml` on the owner's Mac mini runner (a job waits
 while it is offline; only fork pull requests run on `ubuntu-latest`): `gate` runs `bun run ci` on
 every pull request, and `deploy` runs on
-every push to `main` (typecheck and build, `bun run deploy:ci`, then the `mcp/` worker's `deploy:ci`).
+every push to `main` (build, `bun run deploy:ci`, then the `mcp/` worker's `deploy:ci`).
 A manual run (Actions › Deploy › Run workflow, on `main`) redeploys without a commit. To switch it on:
 
 1. Create a Cloudflare API token limited to that account and its zones, with Account › Workers

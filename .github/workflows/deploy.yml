@@ -9,7 +9,7 @@
 #
 #   gate    every pull request, merge-queue drafts included: `bun run ci`, the
 #           check the non-production branch trigger gave. Required check `gate`.
-#   deploy  every push to main, or a manual run on main: typecheck and build,
+#   deploy  every push to main, or a manual run on main: build,
 #           `bun run deploy:ci` (secrets, migrations, deploy, smoke), then the
 #           mcp/ worker. A failed step, the smoke test included, fails the run.
 #
@@ -100,10 +100,11 @@ jobs:
       - run: bun install --frozen-lockfile
 
       # Workers Builds' production build command, plus the MCP worker's
-      # typecheck, so a broken worker stops the run before either deploys.
-      - name: Typecheck and build
+      # typecheck, so a broken worker stops the run before either deploys. The
+      # app is not type-checked again: the merge queue ran `bun run ci` on the
+      # tree that lands. `bun run ci` does not type-check mcp/, so that stays.
+      - name: Build
         run: |
-          bun run typecheck
           if [ -f mcp/wrangler.jsonc ]; then
             bun install --cwd mcp --frozen-lockfile
             bun run --cwd mcp typecheck
