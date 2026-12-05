@@ -1348,7 +1348,7 @@ what makes a post look like the rest of the app.
 
 PostHog (wired in [`app/plugins/posthog.client.ts`](./app/plugins/posthog.client.ts)) tells you what users **did** — autocapture, exceptions, heatmaps, dead clicks, web vitals, all proxied same-origin through `/ingest` so ad blockers can't drop it. Empty `NUXT_PUBLIC_POSTHOG_KEY` = the whole thing no-ops.
 
-It runs **cookieless** by default, so the app needs no consent banner: nothing is stored in the browser, visitors are counted with a server-side hash that resets daily, and signed-in users are still identified. That costs session replay and cross-day identity for anonymous visitors. Turn on **Settings › Project › Web analytics › Enable cookieless tracking** in PostHog before deploying with a key, or PostHog drops every event. `NUXT_PUBLIC_POSTHOG_COOKIELESS = "false"` switches back to cookies and replay.
+It is **cookieless**, always, so no app needs a consent banner: nothing is stored in the browser, visitors are counted with a server-side hash that resets daily, and signed-in users are still identified. There is no session replay and no cross-day identity for anonymous visitors, and no switch to turn cookies on. Turn on **Settings › Project › Web analytics › Enable cookieless tracking** in PostHog before deploying with a key, or PostHog drops every event.
 
 This section is the other half: what users **said**.
 
@@ -1356,12 +1356,12 @@ This section is the other half: what users **said**.
 
 `<FeedbackWidget />` is mounted once in [`app/layouts/default.vue`](./app/layouts/default.vue), so every page has a floating trigger. Drop `<FeedbackWidget position="inline" />` into a page instead (end of onboarding, account page, cancellation flow) if a floating button doesn't suit the product. The trigger takes `color`, `variant` and `size` for a page that already has its one primary action: `<FeedbackWidget position="inline" color="neutral" variant="link" />` reads as a footer link.
 
-It's open to **signed-out visitors on purpose** — requiring a login before someone can tell you something is the fastest way to hear nothing. `POST /api/feedback` is allowlisted by the global auth middleware (the full allowlist is in [`.claude/docs/auth.md`](./.claude/docs/auth.md)); reading and triaging stay gated. The PostHog event carries the feedback id, kind, rating, path and replay link — never the message text; the D1 row is the system of record.
+It's open to **signed-out visitors on purpose** — requiring a login before someone can tell you something is the fastest way to hear nothing. `POST /api/feedback` is allowlisted by the global auth middleware (the full allowlist is in [`.claude/docs/auth.md`](./.claude/docs/auth.md)); reading and triaging stay gated. The PostHog event carries the feedback id, kind, rating and path — never the message text; the D1 row is the system of record.
 
 ### What one submission produces
 
-1. **A row in the `feedback` table (D1)** — yours forever, joinable against `users` and `entitlements`, and it survives dropping PostHog. Carries the kind, message, route, optional reply-to email, optional 1–5 rating, and a deep link to the PostHog session replay of that exact moment.
-2. **A PostHog `feedback_submitted` event** on the submitter's distinct id, so the note lands on their person timeline next to the replay. Capture is **server-side only** — the client passes the replay URL and distinct id but never captures, so a blocked SDK can't lose the event and it can't be double-counted.
+1. **A row in the `feedback` table (D1)** — yours forever, joinable against `users` and `entitlements`, and it survives dropping PostHog. Carries the kind, message, route, optional reply-to email, and optional 1–5 rating.
+2. **A PostHog `feedback_submitted` event** on the submitter's distinct id, so a signed-in user's note lands on their person timeline. Capture is **server-side only** — the client passes the distinct id but never captures, so a blocked SDK can't lose the event and it can't be double-counted.
 
 Abuse control: 5 submissions per hour per source, counted against a salted SHA-256 of the IP (`ip_hash`) — enough to rate-limit, useless as an identifier.
 

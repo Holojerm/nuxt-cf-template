@@ -237,12 +237,9 @@ NUXT_PUBLIC_TURNSTILE_SITE_KEY = ""
 # token to enable it; a US-region project matches nuxt.config.ts's posthogHost
 # default (https://us.i.posthog.com) with no further change.
 NUXT_PUBLIC_POSTHOG_KEY = ""
-# Cookieless is the default (nuxt.config.ts › posthogCookieless). Before the
+# Analytics are cookieless, always (app/utils/analytics-privacy.ts). Before the
 # first deploy with a key, turn on Settings › Project › Web analytics ›
-# "Enable cookieless tracking" in PostHog, or every event is dropped. Uncomment
-# to use cookies instead (session replay, cross-day identity; needs consent in
-# the EU and UK).
-# NUXT_PUBLIC_POSTHOG_COOKIELESS = "false"
+# "Enable cookieless tracking" in PostHog, or every event is dropped.
 
 # ─── Preview environment ─────────────────────────────────────────────────────
 #
