@@ -58,7 +58,7 @@ export default defineConfig({
   // CI retry is for the harness: the suite runs on a merge-queue batch of up to
   // three PRs, and one cold-compile timeout on `nuxt dev` used to eject all
   // three. A test that passes on retry is reported as flaky in the list output,
-  // with its first-attempt trace kept, so flake stays visible.
+  // with the retry's trace kept, so flake stays visible.
   retries: process.env.CI ? 1 : 0,
   // Deliberately NOT raising the 30s default. The first navigation of a run
   // does blow through it on a cold Vite cache, but paying for that with a
@@ -98,8 +98,10 @@ export default defineConfig({
     // layers/pwa registers a worker that answers navigations. Only its own
     // spec lets it in, so no other suite's requests pass through one.
     serviceWorkers: 'block',
-    // Only kept for failures, so a green run leaves nothing behind.
-    trace: 'retain-on-failure',
+    // Recorded on the CI retry only: `retain-on-failure` records every test and
+    // holds each page's DOM snapshots in the worker for the whole test. Locally,
+    // rerun a failure with `--trace on`.
+    trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
 

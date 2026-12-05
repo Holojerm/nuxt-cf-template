@@ -23,6 +23,8 @@ import type { PublicPage } from './shared/utils/site'
 //                prunes the ops_events spool (7 days); then
 //                lifecycle email, server/tasks/lifecycle-email.ts; (forkless:lifecycle)
 //                then the IndexNow ping, server/tasks/seo/indexnow.ts.
+const isDev = process.env.NODE_ENV !== 'production'
+
 const SCHEDULED_TASKS: Record<string, string[]> = {
   '0 4 * * *': ['purge-expired-tokens', 'lifecycle-email', 'seo:indexnow'],
 }
@@ -315,17 +317,19 @@ export default defineNuxtConfig({
 
   // TypeScript — follow Vite/Nuxt recommended defaults.
   //
-  // typeCheck runs vue-tsc in-process on `nuxt dev`. The a11y suite's dev server
-  // sets NUXT_TYPECHECK=false to skip it: `bun run ci` has already run
-  // `bun run typecheck` by that point, so doing it again just puts vue-tsc in
-  // competition with the cold Vite build for the same CI runner.
+  // typeCheck runs vue-tsc in-process on `nuxt dev` only. Under `nuxt build` it
+  // was a second vue-tsc pass in a build that always follows `bun run typecheck`
+  // (the gate's own step, or the merge queue's for a production build). The a11y
+  // suite's dev server sets NUXT_TYPECHECK=false to skip it in dev too: `bun run
+  // ci` has already type-checked by then, and vue-tsc would compete with the cold
+  // Vite build for the same CI runner.
   //
   // tsConfig.compilerOptions reach all four generated projects (app, server,
   // shared, node). The root tsconfig.json only references them, so an option
   // set there applies to nothing.
   typescript: {
     strict: true,
-    typeCheck: process.env.NUXT_TYPECHECK !== 'false',
+    typeCheck: isDev && process.env.NUXT_TYPECHECK !== 'false',
     tsConfig: {
       compilerOptions: {
         noUnusedLocals: true,
