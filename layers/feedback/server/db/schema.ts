@@ -41,9 +41,6 @@ export const feedback = sqliteTable(
     email: text('email'),
     // Route the user was on when they submitted.
     path: text('path'),
-    // Deep link to the PostHog session replay of this moment — the single most
-    // useful field on a bug report.
-    replayUrl: text('replay_url'),
     posthogDistinctId: text('posthog_distinct_id'),
     ipHash: text('ip_hash'),
     userAgent: text('user_agent'),

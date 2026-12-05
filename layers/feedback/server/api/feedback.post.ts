@@ -5,11 +5,10 @@
 // Two things happen per submission:
 //   1. A row in D1 (yours forever, joinable against users/entitlements).
 //   2. A PostHog `feedback_submitted` event on the submitter's distinct id, so
-//      the feedback lands on their person timeline next to the session replay
-//      of what they were doing when they wrote it.
+//      a signed-in user's feedback lands on their person timeline.
 //
-// Capture is server-side only — the client passes the replay URL and distinct
-// id but does not capture, so ad blockers can't drop the event and it can't be
+// Capture is server-side only — the client passes the distinct id but does
+// not capture, so ad blockers can't drop the event and it can't be
 // double-counted.
 //
 // Two limits guard the anonymous path, and they answer different questions:
@@ -55,7 +54,7 @@ export default defineEventHandler(async (event) => {
 
   // No message text: it is user-authored and analytics access is handed out
   // more freely than DB access. The D1 row is the system of record; the event
-  // carries the id to find it and the replay link to watch it.
+  // carries the id to find it.
   void captureServerEvent({
     distinctId: body.posthogDistinctId || userId || `feedback-${row.id}`,
     event: 'feedback_submitted',
@@ -67,7 +66,6 @@ export default defineEventHandler(async (event) => {
       // can carry ids or tokens, and analytics access is handed out more freely.
       feedback_path: pathForLog(row.path ?? undefined) ?? null,
       authenticated: Boolean(userId),
-      $session_recording_url: row.replayUrl,
     },
   })
 
