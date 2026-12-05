@@ -15,6 +15,7 @@
 // the page.
 
 import {
+  billingE2e,
   DAY_MS,
   expect,
   expectAccess,
@@ -66,8 +67,10 @@ test.describe('buy → access', () => {
     // The full sentence, not the fragment 'One-time pass' — the Plan card
     // also has a `dt`/`dd` pair spelling out the type, and getByText's
     // case-insensitive substring match hits both.
-    await page.goto('/account')
-    await expect(page.getByText('You have a one-time pass. It will not renew.')).toBeVisible()
+    if (billingE2e.accountPlan) {
+      await page.goto('/account')
+      await expect(page.getByText('You have a one-time pass. It will not renew.')).toBeVisible()
+    }
 
     await violations.assertClean()
   })
@@ -101,8 +104,10 @@ test.describe('buy → access', () => {
     expect(body.kind).toBe('subscription')
     await expectAccess({ page, request: context.request }, 'granted')
 
-    await page.goto('/account')
-    await expect(page.getByText('Your subscription renews automatically.')).toBeVisible()
+    if (billingE2e.accountPlan) {
+      await page.goto('/account')
+      await expect(page.getByText('Your subscription renews automatically.')).toBeVisible()
+    }
 
     await violations.assertClean()
   })

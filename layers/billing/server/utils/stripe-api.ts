@@ -3,7 +3,8 @@
 // browser script, and these few calls do not earn a dependency.
 //
 // Needs a secret key in NUXT_STRIPE_SECRET_KEY (a restricted key works: write
-// on Checkout Sessions, Customer portal and Subscriptions; read on Invoices).
+// on Checkout Sessions, Customer portal and Subscriptions; read on Invoices,
+// and on Prices for an app that calls retrievePrice).
 // It is required once billing is on: checkout, the cancel button on /account
 // and the webhook's own lookups all call this.
 //
@@ -102,14 +103,49 @@ export interface CheckoutSessionInput extends StripeClientOptions {
   customerEmail?: string | null
   successUrl: string
   cancelUrl: string
+  /**
+   * Sell through Managed Payments (the default) or, with `false`, through
+   * ordinary Checkout with this account as the seller. Physical goods need
+   * `false`: Managed Payments sells digital products only.
+   */
+  managed?: boolean
+  /** Ordinary Checkout only: have Stripe Tax work out the tax. Default true. */
+  automaticTax?: boolean
+  /**
+   * Ordinary Checkout only: ISO country codes Checkout may post to. Any entry
+   * makes Checkout ask for a shipping address.
+   */
+  shippingCountries?: readonly string[]
+  /**
+   * Ordinary Checkout only: a line under the pay button, for what the button
+   * cannot say (that a plan will not renew).
+   */
+  submitMessage?: string
+  /**
+   * More metadata, on the session and on the subscription or payment. It finds
+   * things for the app (registerCheckoutCompletedHandler); it never decides
+   * what was bought. `userId` cannot be set here.
+   */
+  metadata?: Readonly<Record<string, string>>
 }
 
+/** Stripe refuses a submit message longer than this. */
+export const SUBMIT_MESSAGE_MAX = 1200
+
 /**
- * Create a hosted Checkout Session sold through Stripe Managed Payments
- * (Stripe, as Link, is the merchant of record and owns tax, fraud and
- * disputes). Managed Payments works only on hosted Checkout, takes no
- * `automatic_tax`, `payment_method_types` or statement-descriptor parameters,
- * and needs an eligible tax code on the product.
+ * Create a hosted Checkout Session.
+ *
+ * By default it is sold through Stripe Managed Payments (Stripe, as Link, is
+ * the merchant of record and owns tax, fraud and disputes). Managed Payments
+ * works only on hosted Checkout, takes no `automatic_tax`, shipping, custom
+ * text, `payment_method_types` or statement-descriptor parameters, and needs
+ * an eligible tax code on the product.
+ *
+ * `managed: false` is ordinary Checkout: this account is the seller, Stripe
+ * Tax works out the tax (it needs a head office address under Settings › Tax,
+ * and a tax code on the product), and Checkout can collect the address goods
+ * are posted to. The parameter is always sent, because an account can have
+ * Managed Payments on by default.
  *
  * The account travels three ways because each event reads a different object:
  * the session (`client_reference_id`, `metadata`), the subscription
@@ -118,9 +154,11 @@ export interface CheckoutSessionInput extends StripeClientOptions {
 export async function createCheckoutSession(
   input: CheckoutSessionInput,
 ): Promise<{ id: string; url: string }> {
+  const managed = input.managed !== false
+  const extra = Object.entries(input.metadata ?? {}).filter(([key]) => key !== 'userId')
   const params: Params = [
     ['mode', input.mode],
-    ['managed_payments[enabled]', 'true'],
+    ['managed_payments[enabled]', String(managed)],
     ['line_items[0][price]', input.priceId],
     ['line_items[0][quantity]', '1'],
     ['success_url', input.successUrl],
@@ -128,16 +166,34 @@ export async function createCheckoutSession(
     ['client_reference_id', input.userId],
     ['metadata[userId]', input.userId],
   ]
+  for (const [key, value] of extra) params.push([`metadata[${key}]`, value])
+  const carried = input.mode === 'subscription' ? 'subscription_data' : 'payment_intent_data'
+  params.push([`${carried}[metadata][userId]`, input.userId])
+  for (const [key, value] of extra) params.push([`${carried}[metadata][${key}]`, value])
   if (input.mode === 'subscription') {
-    params.push(
-      ['subscription_data[metadata][userId]', input.userId],
-      // Flexible billing mode: accepted with Managed Payments (checked in test
-      // mode 2026-11-22). A scheduled cancel then reads as `cancel_at` alone,
-      // which stripe-events.ts handles.
-      ['subscription_data[billing_mode][type]', 'flexible'],
+    // Flexible billing mode: accepted with Managed Payments (checked in test
+    // mode 2026-11-22). A scheduled cancel then reads as `cancel_at` alone,
+    // which stripe-events.ts handles.
+    params.push(['subscription_data[billing_mode][type]', 'flexible'])
+  }
+  if (!managed) {
+    if (input.automaticTax !== false) params.push(['automatic_tax[enabled]', 'true'])
+    const countries = input.shippingCountries ?? []
+    countries.forEach((country, i) =>
+      params.push([`shipping_address_collection[allowed_countries][${i}]`, country]),
     )
-  } else {
-    params.push(['payment_intent_data[metadata][userId]', input.userId])
+    if (input.submitMessage) {
+      params.push([
+        'custom_text[submit][message]',
+        input.submitMessage.slice(0, SUBMIT_MESSAGE_MAX),
+      ])
+    }
+    // A returning customer: let Checkout save the address it collects, which
+    // Stripe Tax and a shipping address both require of an existing customer.
+    if (input.customerId) {
+      if (input.automaticTax !== false) params.push(['customer_update[address]', 'auto'])
+      if (countries.length) params.push(['customer_update[shipping]', 'auto'])
+    }
   }
   // Stripe refuses a session that names both.
   if (input.customerId) params.push(['customer', input.customerId])
@@ -232,6 +288,85 @@ export async function cancelSubscription(
       if (lookup instanceof StripeApiError && lookup.status === 404) return 'already_canceled'
     }
     throw error
+  }
+}
+
+/**
+ * Turn a subscription's renewal off (it ends at the period already paid for)
+ * or back on. `cancel_at_period_end` is the one switch, in classic and
+ * flexible billing mode alike (checked in test mode 2026-12-05); the change
+ * comes back as `customer.subscription.updated`, which is what moves the row.
+ */
+export async function setSubscriptionRenewal(
+  opts: StripeClientOptions & { subscriptionId: string; renew: boolean },
+): Promise<void> {
+  await stripeRequest(
+    opts,
+    'POST',
+    `/v1/subscriptions/${encodeURIComponent(opts.subscriptionId)}`,
+    [['cancel_at_period_end', String(!opts.renew)]],
+  )
+}
+
+/** `metadata.renew` on a subscription whose buyer chose not to renew. */
+export const RENEW_OFF = 'off'
+
+/**
+ * Honour "do not renew" chosen at checkout. Stripe cannot create a Checkout
+ * subscription that already ends, so the checkout route marks it
+ * (`metadata.renew = off`) and the webhook calls this once it exists.
+ *
+ * The mark is cleared in the same request that schedules the end, and nothing
+ * is sent when it is already gone: a redelivered event cannot switch renewal
+ * off again after the customer has turned it on.
+ */
+export async function applyRenewalChoice(
+  opts: StripeClientOptions & { subscriptionId: string },
+): Promise<'switched_off' | 'unmarked'> {
+  const path = `/v1/subscriptions/${encodeURIComponent(opts.subscriptionId)}`
+  const current = await stripeRequest<{
+    metadata?: Record<string, string> | null
+  }>(opts, 'GET', path)
+  if (current.metadata?.renew !== RENEW_OFF) return 'unmarked'
+  await stripeRequest(opts, 'POST', path, [
+    ['cancel_at_period_end', 'true'],
+    ['metadata[renew]', ''],
+  ])
+  return 'switched_off'
+}
+
+export interface PriceDetails {
+  id: string
+  /** Lowercase ISO 4217, as Stripe sends it. */
+  currency: string
+  /** In the currency's smallest unit; null for a price with no fixed amount. */
+  unitAmount: number | null
+  /** How often it bills; null for a one-time price. */
+  interval: 'day' | 'week' | 'month' | 'year' | null
+  active: boolean
+}
+
+/**
+ * What a price charges, so a page can show the amount Checkout will ask for
+ * rather than a copy kept in config. Needs read on Prices.
+ */
+export async function retrievePrice(
+  opts: StripeClientOptions & { priceId: string },
+): Promise<PriceDetails> {
+  const price = await stripeRequest<{
+    id?: string
+    currency?: string
+    unit_amount?: number | null
+    active?: boolean
+    recurring?: { interval?: PriceDetails['interval'] } | null
+  }>(opts, 'GET', `/v1/prices/${encodeURIComponent(opts.priceId)}`)
+  if (!price.id || !price.currency) throw new StripeApiError(200, 'no_price')
+  return {
+    id: price.id,
+    currency: price.currency,
+    unitAmount: price.unit_amount ?? null,
+    interval: price.recurring?.interval ?? null,
+    active: price.active !== false,
   }
 }
 

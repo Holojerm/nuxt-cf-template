@@ -5,11 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   STRIPE_API_VERSION,
   StripeApiError,
+  applyRenewalChoice,
   cancelSubscription,
   createCheckoutSession,
   createPortalLinks,
   findPaymentRefs,
   listCheckoutLineItems,
+  retrievePrice,
+  setSubscriptionRenewal,
   stripeApiBase,
 } from '../server/utils/stripe-api'
 
@@ -138,6 +141,69 @@ describe('createCheckoutSession', () => {
     expect(keys).toContain('customer')
     expect(keys).not.toContain('customer_email')
     expect(bodyPairs(requests[0]).find(([k]) => k === 'customer')?.[1]).toBe('cus_9')
+  })
+
+  it('sends ordinary Checkout with Stripe Tax, a shipping address and the note when not managed', async () => {
+    answer = () => json({ id: 'cs_5', url: 'https://x' })
+    await createCheckoutSession({
+      ...base,
+      mode: 'subscription',
+      customerEmail: 'a@b.co',
+      managed: false,
+      shippingCountries: ['US', 'CA'],
+      submitMessage: 'This will not renew.',
+      metadata: { householdId: 'h_1', userId: 'someone-else' },
+    })
+    expect(bodyPairs(requests[0])).toEqual([
+      ['mode', 'subscription'],
+      ['managed_payments[enabled]', 'false'],
+      ['line_items[0][price]', 'price_m'],
+      ['line_items[0][quantity]', '1'],
+      ['success_url', base.successUrl],
+      ['cancel_url', base.cancelUrl],
+      ['client_reference_id', 'user_1'],
+      ['metadata[userId]', 'user_1'],
+      ['metadata[householdId]', 'h_1'],
+      ['subscription_data[metadata][userId]', 'user_1'],
+      ['subscription_data[metadata][householdId]', 'h_1'],
+      ['subscription_data[billing_mode][type]', 'flexible'],
+      ['automatic_tax[enabled]', 'true'],
+      ['shipping_address_collection[allowed_countries][0]', 'US'],
+      ['shipping_address_collection[allowed_countries][1]', 'CA'],
+      ['custom_text[submit][message]', 'This will not renew.'],
+      ['customer_email', 'a@b.co'],
+    ])
+  })
+
+  it('lets Checkout save a returning customer’s addresses, which tax and shipping need', async () => {
+    answer = () => json({ id: 'cs_6', url: 'https://x' })
+    await createCheckoutSession({
+      ...base,
+      mode: 'payment',
+      customerId: 'cus_9',
+      managed: false,
+      shippingCountries: ['US'],
+    })
+    const pairs = bodyPairs(requests[0])
+    expect(pairs).toContainEqual(['customer_update[address]', 'auto'])
+    expect(pairs).toContainEqual(['customer_update[shipping]', 'auto'])
+  })
+
+  it('leaves tax out when asked, and never sends ordinary-Checkout parameters while managed', async () => {
+    answer = () => json({ id: 'cs_7', url: 'https://x' })
+    await createCheckoutSession({ ...base, mode: 'payment', managed: false, automaticTax: false })
+    await createCheckoutSession({
+      ...base,
+      mode: 'payment',
+      shippingCountries: ['US'],
+      submitMessage: 'x',
+    })
+    const keys = (i: number) => bodyPairs(requests[i]).map(([k]) => k)
+    expect(keys(0)).not.toContain('automatic_tax[enabled]')
+    for (const key of keys(1)) {
+      expect(key).not.toMatch(/^(automatic_tax|shipping_address_collection|custom_text)/)
+    }
+    expect(bodyPairs(requests[1])).toContainEqual(['managed_payments[enabled]', 'true'])
   })
 
   it('throws when Stripe answers without a url', async () => {
@@ -382,5 +448,72 @@ describe('findPaymentRefs', () => {
   it('is null for a payment with no invoice', async () => {
     answer = () => json({ data: [] })
     expect(await find()).toBeNull()
+  })
+})
+
+describe('setSubscriptionRenewal', () => {
+  it('schedules the end at the paid period, or lifts it', async () => {
+    await setSubscriptionRenewal({ secretKey: KEY, subscriptionId: 'sub_1', renew: false })
+    await setSubscriptionRenewal({ secretKey: KEY, subscriptionId: 'sub_1', renew: true })
+    expect(requests.map((r) => [r.url, r.init.method])).toEqual([
+      ['https://api.stripe.com/v1/subscriptions/sub_1', 'POST'],
+      ['https://api.stripe.com/v1/subscriptions/sub_1', 'POST'],
+    ])
+    expect(bodyPairs(requests[0])).toEqual([['cancel_at_period_end', 'true']])
+    expect(bodyPairs(requests[1])).toEqual([['cancel_at_period_end', 'false']])
+  })
+
+  it('throws what Stripe refused', async () => {
+    answer = () => json({ error: { code: 'resource_missing' } }, 404)
+    await expect(
+      setSubscriptionRenewal({ secretKey: KEY, subscriptionId: 'sub_x', renew: false }),
+    ).rejects.toMatchObject({ status: 404, code: 'resource_missing' })
+  })
+})
+
+describe('applyRenewalChoice', () => {
+  it('switches a marked subscription off and clears the mark in the same request', async () => {
+    answer = () => json({ metadata: { userId: 'user_1', renew: 'off' } })
+    expect(await applyRenewalChoice({ secretKey: KEY, subscriptionId: 'sub_1' })).toBe(
+      'switched_off',
+    )
+    expect(requests.map((r) => r.init.method)).toEqual(['GET', 'POST'])
+    expect(bodyPairs(requests[1])).toEqual([
+      ['cancel_at_period_end', 'true'],
+      ['metadata[renew]', ''],
+    ])
+  })
+
+  it('sends nothing for a subscription with no mark, so a replay cannot undo a later choice', async () => {
+    answer = () => json({ metadata: { userId: 'user_1' } })
+    expect(await applyRenewalChoice({ secretKey: KEY, subscriptionId: 'sub_1' })).toBe('unmarked')
+    expect(requests.map((r) => r.init.method)).toEqual(['GET'])
+  })
+})
+
+describe('retrievePrice', () => {
+  it('reads the amount, currency and interval', async () => {
+    answer = () =>
+      json({
+        id: 'price_y',
+        currency: 'usd',
+        unit_amount: 10000,
+        active: true,
+        recurring: { interval: 'year' },
+      })
+    expect(await retrievePrice({ secretKey: KEY, priceId: 'price_y' })).toEqual({
+      id: 'price_y',
+      currency: 'usd',
+      unitAmount: 10000,
+      interval: 'year',
+      active: true,
+    })
+    expect(requests[0]?.url).toBe('https://api.stripe.com/v1/prices/price_y')
+    expect(requests[0]?.init.method).toBe('GET')
+  })
+
+  it('has no interval for a one-time price', async () => {
+    answer = () => json({ id: 'price_p', currency: 'usd', unit_amount: 1800, recurring: null })
+    expect((await retrievePrice({ secretKey: KEY, priceId: 'price_p' })).interval).toBeNull()
   })
 })

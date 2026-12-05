@@ -7,15 +7,26 @@
 // change what is sold or who it is for. The redirect back grants nothing either:
 // access arrives with the webhook (layers/billing/server/routes/stripe/webhook.post.ts).
 //
-// Sold through Stripe Managed Payments, which exists only on hosted Checkout.
+// Sold through Stripe Managed Payments by default, which exists only on hosted
+// Checkout. An app that sells something posted turns it off
+// (`billing.managedPayments`): ordinary Checkout, with Stripe Tax and, when
+// `billing.shippingCountries` names any, a shipping address.
+//
+// `renew: false` on a subscription plan buys one period that does not renew.
+// Stripe cannot create a Checkout subscription that already ends, so the
+// session is marked and the webhook switches renewal off once it exists
+// (stripe-api.ts › applyRenewalChoice). Left out, a subscription renews.
 
 import { z } from 'zod'
 
-const bodySchema = z.object({ plan: z.enum(['monthly', 'pass']) })
+const bodySchema = z.object({
+  plan: z.enum(['monthly', 'yearly', 'pass']),
+  renew: z.boolean().optional(),
+})
 
 export default defineEventHandler(async (event) => {
   const { user } = await requireUserSession(event)
-  const { plan } = await readValidatedBody(event, bodySchema.parse)
+  const { plan, renew } = await readValidatedBody(event, bodySchema.parse)
   const config = useRuntimeConfig(event)
 
   const secretKey = config.stripe.secretKey
@@ -45,6 +56,10 @@ export default defineEventHandler(async (event) => {
       customerEmail: user.email,
       successUrl: `${origin}/pricing?checkout=success`,
       cancelUrl: `${origin}/pricing?checkout=canceled`,
+      ...checkoutOptionsFromConfig(config.billing),
+      ...(price.kind === 'subscription' && renew === false
+        ? { metadata: { renew: RENEW_OFF } }
+        : {}),
     })
     return { url: session.url }
   } catch (error) {

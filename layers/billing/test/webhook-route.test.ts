@@ -37,7 +37,20 @@ import {
 import { adjustmentMatchedNothing, applyBillingEvent } from '../server/utils/entitlements'
 import { clearEntitlementViewFieldsForTest } from '~~/server/utils/entitlement-view-fields'
 import { verifyStripeSignature } from '../server/utils/stripe'
-import { StripeApiError, findPaymentRefs, listCheckoutLineItems } from '../server/utils/stripe-api'
+import {
+  RENEW_OFF,
+  StripeApiError,
+  applyRenewalChoice,
+  findPaymentRefs,
+  listCheckoutLineItems,
+} from '../server/utils/stripe-api'
+import {
+  clearCheckoutCompletedHandlersForTest,
+  readCompletedCheckout,
+  registerCheckoutCompletedHandler,
+  runCheckoutCompletedHandlers,
+} from '../server/utils/checkout-completed'
+import type { CompletedCheckout } from '../server/utils/checkout-completed'
 import {
   StripeEventShapeError,
   normalizeStripeEvent,
@@ -67,6 +80,8 @@ let eventSeq = 0
 let fetched: string[]
 let lineItems: unknown[]
 let paymentList: () => Response
+let subscriptionCalls: { method: string; body: string }[]
+let subscriptionAnswer: () => Response
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
@@ -78,6 +93,8 @@ beforeEach(async () => {
   fetched = []
   lineItems = []
   paymentList = () => json({ data: [] })
+  subscriptionCalls = []
+  subscriptionAnswer = () => json({ metadata: { renew: 'off' } })
   captured = []
   config = {
     stripe: { webhookSecret: SECRET, secretKey: 'sk_test_route', productId: '', apiBase: '' },
@@ -107,8 +124,16 @@ beforeEach(async () => {
   vi.stubGlobal('StripeApiError', StripeApiError)
   vi.stubGlobal('listCheckoutLineItems', listCheckoutLineItems)
   vi.stubGlobal('findPaymentRefs', findPaymentRefs)
-  vi.stubGlobal('fetch', async (url: string) => {
+  vi.stubGlobal('readCompletedCheckout', readCompletedCheckout)
+  vi.stubGlobal('runCheckoutCompletedHandlers', runCheckoutCompletedHandlers)
+  vi.stubGlobal('applyRenewalChoice', applyRenewalChoice)
+  vi.stubGlobal('RENEW_OFF', RENEW_OFF)
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     fetched.push(url)
+    if (url.includes('/v1/subscriptions/')) {
+      subscriptionCalls.push({ method: init?.method ?? 'GET', body: String(init?.body ?? '') })
+      return subscriptionAnswer()
+    }
     if (url.includes('/line_items')) return json({ data: lineItems })
     if (url.includes('/invoice_payments')) return paymentList()
     return json({ error: { code: 'unexpected' } }, 500)
@@ -135,6 +160,7 @@ beforeEach(async () => {
 afterEach(() => {
   resetUnauthenticatedOpsThrottleForTest()
   clearBillingOutcomeHandlersForTest()
+  clearCheckoutCompletedHandlersForTest()
   clearUnknownUserExpectationsForTest()
   clearExtensionsForTest()
   clearEntitlementViewFieldsForTest()
@@ -499,6 +525,144 @@ describe('outcome handlers', () => {
     expect(logs.error).toHaveBeenCalledWith(
       expect.stringContaining('billing_outcome_handler_failed'),
     )
+  })
+})
+
+describe('a finished Checkout Session', () => {
+  const session = (over: Record<string, unknown> = {}) =>
+    stripeEvent('checkout.session.completed', {
+      id: 'cs_sub_1',
+      mode: 'subscription',
+      payment_status: 'paid',
+      subscription: 'sub_route_new',
+      customer: 'cus_route',
+      metadata: { userId: USER, householdId: 'h_1' },
+      collected_information: {
+        shipping_details: {
+          name: 'Rose Example',
+          address: {
+            line1: '1 Example Street',
+            line2: null,
+            city: 'Springfield',
+            state: 'NY',
+            postal_code: '10001',
+            country: 'US',
+          },
+        },
+      },
+      ...over,
+    })
+
+  it('hands a subscription checkout, with its address and metadata, to the app’s handlers', async () => {
+    const seen: CompletedCheckout[] = []
+    registerCheckoutCompletedHandler('probe', async ({ checkout }) => void seen.push(checkout))
+    expect((await deliver(session())).status).toBe(200)
+    expect(seen).toEqual([
+      {
+        sessionId: 'cs_sub_1',
+        mode: 'subscription',
+        paid: true,
+        userId: USER,
+        customerId: 'cus_route',
+        subscriptionId: 'sub_route_new',
+        paymentIntentId: null,
+        metadata: { userId: USER, householdId: 'h_1' },
+        shipping: {
+          name: 'Rose Example',
+          line1: '1 Example Street',
+          line2: null,
+          city: 'Springfield',
+          state: 'NY',
+          postalCode: '10001',
+          country: 'US',
+        },
+      },
+    ])
+    // The subscription's own events grant it; the session writes no entitlement.
+    expect(await db.select().from(schema.entitlements)).toHaveLength(0)
+    expect(subscriptionCalls).toEqual([])
+  })
+
+  it('reads the address where older API versions put it, on the session itself', async () => {
+    const seen: CompletedCheckout[] = []
+    registerCheckoutCompletedHandler('probe', async ({ checkout }) => void seen.push(checkout))
+    await deliver(
+      session({
+        collected_information: null,
+        shipping_details: { name: 'Rose Example', address: { line1: '2 Old Road', country: 'US' } },
+      }),
+    )
+    expect(seen[0]?.shipping).toMatchObject({ line1: '2 Old Road', city: null, country: 'US' })
+  })
+
+  it('runs them for a paid pass too, before the pass is granted', async () => {
+    const rows: number[] = []
+    registerCheckoutCompletedHandler('probe', async () => {
+      rows.push((await db.select().from(schema.entitlements)).length)
+    })
+    await deliver(purchase(PRICE_PASS, OWN_PRODUCT))
+    expect(rows).toEqual([0])
+    expect(await db.select().from(schema.entitlements)).toHaveLength(1)
+  })
+
+  it('waits for the money: an unpaid session reaches no handler until it settles', async () => {
+    const seen: string[] = []
+    registerCheckoutCompletedHandler('probe', async ({ checkout }) => {
+      seen.push(checkout.sessionId)
+    })
+    await deliver(session({ payment_status: 'unpaid' }))
+    expect(seen).toEqual([])
+    await deliver(
+      stripeEvent('checkout.session.async_payment_succeeded', {
+        id: 'cs_sub_1',
+        mode: 'subscription',
+        payment_status: 'unpaid',
+        subscription: 'sub_route_new',
+      }),
+    )
+    expect(seen).toEqual(['cs_sub_1'])
+  })
+
+  it('a handler that throws is alerted, and neither fails the delivery nor stops the next', async () => {
+    const ran: string[] = []
+    registerCheckoutCompletedHandler('boom', async () => {
+      throw new Error('1 Example Street could not be stored')
+    })
+    registerCheckoutCompletedHandler('after', async () => void ran.push('after'))
+    expect((await deliver(session())).status).toBe(200)
+    expect(ran).toEqual(['after'])
+    expect(await opsKinds()).toEqual(['checkout_completed_handler_failed'])
+    const [row] = await db.select().from(schema.opsEvents)
+    expect(row?.detail).toContain('cs_sub_1')
+  })
+
+  it('switches renewal off for a subscription bought with "do not renew"', async () => {
+    expect((await deliver(session({ metadata: { userId: USER, renew: 'off' } }))).status).toBe(200)
+    expect(subscriptionCalls.map((call) => call.method)).toEqual(['GET', 'POST'])
+    expect(subscriptionCalls[1]?.body).toContain('cancel_at_period_end=true')
+    expect(fetched[0]).toContain('/v1/subscriptions/sub_route_new')
+  })
+
+  it('502s when that switch fails, so Stripe redelivers and the choice is not lost', async () => {
+    subscriptionAnswer = () => json({ error: { code: 'api_error' } }, 500)
+    const ran: string[] = []
+    registerCheckoutCompletedHandler('probe', async () => void ran.push('ran'))
+    expect((await deliver(session({ metadata: { userId: USER, renew: 'off' } }))).status).toBe(502)
+    expect(await opsKinds()).toEqual(['stripe_webhook_lookup_failed'])
+    expect(ran).toEqual([])
+  })
+
+  it('leaves renewal alone when a delayed payment settles later', async () => {
+    await deliver(
+      stripeEvent('checkout.session.async_payment_succeeded', {
+        id: 'cs_sub_1',
+        mode: 'subscription',
+        payment_status: 'paid',
+        subscription: 'sub_route_new',
+        metadata: { userId: USER, renew: 'off' },
+      }),
+    )
+    expect(subscriptionCalls).toEqual([])
   })
 })
 

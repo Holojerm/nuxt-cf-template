@@ -73,8 +73,10 @@ test.describe('cancel → lose access', () => {
 
     if (billingE2e.gatedPath) await expectBounced(page, billingE2e.upsellPathPrefix)
 
-    await page.goto('/account')
-    await expect(page.getByText("You don't have an active plan.")).toBeVisible()
+    if (billingE2e.accountPlan) {
+      await page.goto('/account')
+      await expect(page.getByText("You don't have an active plan.")).toBeVisible()
+    }
 
     const entitlement = await context.request.get('/api/billing/entitlement')
     const body = (await entitlement.json()) as {
@@ -125,12 +127,14 @@ test.describe('cancel → lose access', () => {
     // to /account specifically, because /pricing would read as "buy the
     // thing you're already paying for" to someone mid-dunning.
     if (billingE2e.gatedPath) await expectBounced(page, '/account')
-    else await page.goto('/account')
+    else if (billingE2e.accountPlan) await page.goto('/account')
 
     // layers/billing/app/components/Billing/PastDueAlert.vue — shared between the layout
     // banner and this page specifically so the two can't tell two different
     // stories about the same failed payment.
-    await expect(page.getByText("Your last payment didn't go through")).toBeVisible()
+    if (billingE2e.gatedPath || billingE2e.accountPlan) {
+      await expect(page.getByText("Your last payment didn't go through")).toBeVisible()
+    }
 
     const entitlement = await context.request.get('/api/billing/entitlement')
     const body = (await entitlement.json()) as {
