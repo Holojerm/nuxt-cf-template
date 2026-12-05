@@ -13,6 +13,7 @@ import {
   ANALYTICS_PRIVACY_OPTIONS,
   REDACTED,
   sanitizeAnalyticsProperties,
+  scrubAnalyticsEvent,
   scrubUrl,
 } from '../app/utils/analytics-privacy'
 
@@ -121,6 +122,30 @@ describe('sanitizeAnalyticsProperties', () => {
   })
 })
 
+describe('scrubAnalyticsEvent', () => {
+  it('scrubs properties and the top-level person bags before_send receives', () => {
+    // posthog-js puts `$set` / `$set_once` beside `properties` on the event,
+    // not inside it, by the time before_send runs.
+    const scrubbed = scrubAnalyticsEvent({
+      uuid: 'u1',
+      event: '$autocapture',
+      properties: { $current_url: `/auth/verify#token=${TOKEN}`, $event_type: 'click' },
+      $set: { $current_url: `/unsubscribe#t=${TOKEN}` },
+      $set_once: { $initial_current_url: `/auth/verify?token=${TOKEN}` },
+    })
+
+    expect(JSON.stringify(scrubbed)).not.toContain(TOKEN)
+    expect(scrubbed?.uuid).toBe('u1')
+    expect(scrubbed?.properties.$event_type).toBe('click')
+  })
+
+  it('adds no person bags the event did not carry', () => {
+    const scrubbed = scrubAnalyticsEvent({ uuid: 'u1', event: 'x', properties: {} })
+    expect(scrubbed).not.toHaveProperty('$set')
+    expect(scrubbed).not.toHaveProperty('$set_once')
+  })
+})
+
 // ── The init options, because a missing flag is silent ──────────────────────
 // A cookie that sneaks back in, or a replay that starts recording, looks fine
 // from inside the app. So the options are a value that can be asserted rather
@@ -142,7 +167,9 @@ describe('ANALYTICS_PRIVACY_OPTIONS', () => {
   it('keeps credentials out of captured URLs', () => {
     // The fragment is where the magic-link token lives.
     expect(ANALYTICS_PRIVACY_OPTIONS.disable_capture_url_hashes).toBe(true)
-    expect(ANALYTICS_PRIVACY_OPTIONS.sanitize_properties).toBe(sanitizeAnalyticsProperties)
+    expect(ANALYTICS_PRIVACY_OPTIONS.before_send).toBe(scrubAnalyticsEvent)
+    // Deprecated in posthog-js, which logs an error on every event while set.
+    expect(ANALYTICS_PRIVACY_OPTIONS).not.toHaveProperty('sanitize_properties')
   })
 
   it('is spread into posthog.init, and nothing in the plugin overrides it', () => {

@@ -25,7 +25,7 @@
 //   2. `$pageview` is captured with `to.path`, never `to.fullPath`.
 //   3. server/routes/ingest/[...path].ts strips the query and fragment from the
 //      Referer it forwards upstream.
-//   4. This sanitizer, wired to posthog-js's `sanitize_properties`, scrubs
+//   4. This sanitizer, wired to posthog-js's `before_send`, scrubs
 //      anything that got past 1–3 — which is the point of having it, since
 //      autocapture reads `location.href` directly and neither 1 nor 2 can reach
 //      that.
@@ -34,6 +34,8 @@
 // the feedback widget is on every page and records the URL it was opened from
 // into D1. Anywhere a current URL is about to be *stored* rather than just
 // followed, it goes through here first.
+
+import type { CaptureResult } from 'posthog-js'
 
 /**
  * The distinct id posthog-js reports in cookieless mode before `identify()`.
@@ -59,13 +61,15 @@ export const REDACTED = 'redacted'
  *
  * Credentials: `disable_capture_url_hashes` strips the fragment, where the
  * magic-link token lives, from `$pageview`'s automatic URL;
- * `sanitize_properties` catches the query form and everything else on the
- * event path, which is where autocapture's `location.href` lands.
+ * `before_send` catches the query form and everything else on the event path,
+ * which is where autocapture's `location.href` lands. (Not
+ * `sanitize_properties`: posthog-js deprecated it and logs an error on every
+ * event while it is set.)
  */
 export const ANALYTICS_PRIVACY_OPTIONS = {
   cookieless_mode: 'always',
   disable_session_recording: true,
-  sanitize_properties: sanitizeAnalyticsProperties,
+  before_send: scrubAnalyticsEvent,
   disable_capture_url_hashes: true,
 } as const
 
@@ -132,8 +136,22 @@ export function scrubUrl(value: string): string {
 }
 
 /**
- * posthog-js `sanitize_properties` hook: scrub every URL-ish property, one
- * level into the person-property bags.
+ * posthog-js `before_send` hook: scrub the event's properties and the person
+ * properties it carries. Never drops an event; `null` passes through only
+ * because the hook's type allows it.
+ */
+export function scrubAnalyticsEvent(event: CaptureResult | null): CaptureResult | null {
+  if (!event) return event
+  return {
+    ...event,
+    properties: sanitizeAnalyticsProperties(event.properties),
+    ...(event.$set && { $set: sanitizeAnalyticsProperties(event.$set) }),
+    ...(event.$set_once && { $set_once: sanitizeAnalyticsProperties(event.$set_once) }),
+  }
+}
+
+/**
+ * Scrub every URL-ish property, one level into the person-property bags.
  *
  * Mutating a copy rather than the original, because posthog-js hands over an
  * object it may reuse.

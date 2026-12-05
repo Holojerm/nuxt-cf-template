@@ -13,12 +13,20 @@
 // allowlist below instead, which means the next header PostHog would like is
 // one someone has to add here on purpose.
 
-/** Every header the /ingest proxy is allowed to forward upstream. */
+/**
+ * Every header the /ingest proxy is allowed to forward upstream.
+ *
+ * `origin` is the site's own scheme and host, never a credential. Cookieless
+ * mode needs it: PostHog's daily visitor hash includes the host, and `/flags`
+ * answers 400 "Missing required property: host" to a cookieless request
+ * without one.
+ */
 const FORWARDED_REQUEST_HEADERS = [
   'content-type',
   'content-length',
   'user-agent',
   'accept-language',
+  'origin',
 ] as const
 
 /**
