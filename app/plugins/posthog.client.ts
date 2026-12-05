@@ -1,10 +1,10 @@
 // PostHog product analytics + exception tracking + heatmaps + web vitals +
-// dead-click detection, and session replay when cookies are on. Client-only —
-// `.client.ts` suffix prevents this from running on the server.
+// dead-click detection, cookieless: nothing is stored in the browser, so no
+// consent banner. Client-only — `.client.ts` suffix prevents this from running
+// on the server.
 //
 // Configure via runtime config (see nuxt.config.ts):
 //   - public.posthogKey    → NUXT_PUBLIC_POSTHOG_KEY
-//   - public.posthogCookieless → NUXT_PUBLIC_POSTHOG_COOKIELESS (default true)
 //   - public.posthogHost   → NUXT_PUBLIC_POSTHOG_HOST (used by the server-side
 //                            capture util only; the browser SDK talks to
 //                            `/ingest` which is reverse-proxied to PostHog by
@@ -34,15 +34,9 @@ export default defineNuxtPlugin((nuxtApp) => {
 
     person_profiles: 'identified_only',
 
-    // Nothing secret may reach the analytics warehouse. Two flows in this app
-    // put a single-use credential in a URL (the magic-link confirmation page
-    // and the one-click unsubscribe link), and PostHog reads the current URL
-    // from three different places — autocapture's `location.href`, session
-    // replay's rrweb Meta event, and recorded network requests. Each needs its
-    // own switch; `sanitize_properties` covers only the first, because
-    // posthog-js returns from `calculateEventProperties` before the hook runs
-    // for `$snapshot`. All three live in one object so they cannot be
-    // half-applied. See app/utils/analytics-privacy.ts.
+    // Cookieless storage, no replay, and no credential in any captured URL
+    // (the magic-link and unsubscribe flows put one there). One object, so it
+    // cannot be half-applied. See app/utils/analytics-privacy.ts.
     ...ANALYTICS_PRIVACY_OPTIONS,
 
     // Manual pageview capture below — Nuxt's SPA router doesn't emit the
@@ -62,15 +56,6 @@ export default defineNuxtPlugin((nuxtApp) => {
     // the PostHog dashboard and it appears with no deploy. Surveys are the
     // *asking* half of feedback; layers/feedback/app/components/Feedback/FeedbackWidget.vue →
     // POST /api/feedback is the *telling* half, and lands in your own D1.
-
-    // `session_recording` is set by ANALYTICS_PRIVACY_OPTIONS above — masking
-    // rules and the network-request scrubber belong together with the rest of
-    // the privacy config, not split across two objects where one can be edited
-    // without the other.
-    enable_recording_console_log: true, // include console.* in replays
-
-    // Cookieless by default; see posthogStorageOptions for what that turns off.
-    ...posthogStorageOptions(config.public.posthogCookieless),
 
     // Dev traffic stays out of production analytics. Dropped in `before_send`
     // because cookieless mode ignores `opt_out_capturing()`.
