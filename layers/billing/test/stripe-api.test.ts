@@ -175,6 +175,17 @@ describe('createCheckoutSession', () => {
     ])
   })
 
+  it('defers a subscription’s first charge to trialEnd, and never a one-time payment’s', async () => {
+    answer = () => json({ id: 'cs_7', url: 'https://x' })
+    await createCheckoutSession({ ...base, mode: 'subscription', trialEnd: 1_800_000_000.9 })
+    await createCheckoutSession({ ...base, mode: 'payment', trialEnd: 1_800_000_000 })
+    await createCheckoutSession({ ...base, mode: 'subscription' })
+    expect(bodyPairs(requests[0])).toContainEqual(['subscription_data[trial_end]', '1800000000'])
+    for (const i of [1, 2]) {
+      expect(bodyPairs(requests[i]).map(([k]) => k)).not.toContain('subscription_data[trial_end]')
+    }
+  })
+
   it('lets Checkout save a returning customer’s addresses, which tax and shipping need', async () => {
     answer = () => json({ id: 'cs_6', url: 'https://x' })
     await createCheckoutSession({

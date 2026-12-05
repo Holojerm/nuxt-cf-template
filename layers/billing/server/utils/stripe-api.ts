@@ -127,6 +127,15 @@ export interface CheckoutSessionInput extends StripeClientOptions {
    * what was bought. `userId` cannot be set here.
    */
   metadata?: Readonly<Record<string, string>>
+  /**
+   * Subscriptions only: take the card now and the first charge at this moment
+   * (Unix seconds). Stripe calls the wait a trial: the subscription is
+   * `trialing` until then, which grants access like `active`, so an app that
+   * must not grant early checks for itself. Stripe refuses a moment less than
+   * 48 hours ahead, counted when the session is made, or more than 730 days.
+   * Never with `metadata.renew = off`, which would end it when the wait does.
+   */
+  trialEnd?: number
 }
 
 /** Stripe refuses a submit message longer than this. */
@@ -175,6 +184,9 @@ export async function createCheckoutSession(
     // mode 2026-11-22). A scheduled cancel then reads as `cancel_at` alone,
     // which stripe-events.ts handles.
     params.push(['subscription_data[billing_mode][type]', 'flexible'])
+    if (input.trialEnd) {
+      params.push(['subscription_data[trial_end]', String(Math.floor(input.trialEnd))])
+    }
   }
   if (!managed) {
     if (input.automaticTax !== false) params.push(['automatic_tax[enabled]', 'true'])
