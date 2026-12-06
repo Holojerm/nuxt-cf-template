@@ -59,6 +59,14 @@ itself a fork). Three pieces, all shipped here so a fork gets them by syncing:
   `fleet.json` › `template.customized` (exact paths, or directory prefixes ending
   in `/`, which also declare template files the fork removed); everything else
   that differs is the convergence backlog fleet reports as `core_undeclared`.
+- **The `search` block** in `fleet.json` (optional) says what search and answer engines should
+  make of production: `indexable` (false for a private front door or an unreleased site; check-fleet
+  holds it equal to `NUXT_PUBLIC_INDEXABLE` in the production `[vars]`), `origin` when the public
+  site is not `urls.prod`, and up to 15 buyer `prompts`. The fleet dashboard reads robots.txt, the
+  sitemap, `/llms.txt` and the home page against it weekly, and asks Claude (with web search)
+  each prompt weekly to see whether the app is cited and who is instead; both land on the
+  product's scoreboard (`hygiene`, `aeo`) for the `seo-content` routine. Write prompts the way a
+  buyer would ask an assistant, not the way the site describes itself.
 - **The `product` block** in `fleet.json` names this product's north-star,
   activation and retention events, so the dashboard can chart any fork's
   funnel without knowing the product. Every name must be registered in
