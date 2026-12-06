@@ -91,6 +91,32 @@ describe('FleetManifestSchema', () => {
     expect(FleetManifestSchema.parse({ ...valid, product }).product).toEqual(product)
   })
 
+  it('defaults search to null and accepts indexable, an origin and buyer prompts', () => {
+    expect(FleetManifestSchema.parse(valid).search).toBeNull()
+    expect(FleetManifestSchema.parse({ ...valid, search: { indexable: false } }).search).toEqual({
+      indexable: false,
+      prompts: [],
+    })
+    const search = {
+      indexable: true,
+      origin: 'https://woolholm.com',
+      prompts: ['Which board games can I play online with friends?'],
+    }
+    expect(FleetManifestSchema.parse({ ...valid, search }).search).toEqual(search)
+  })
+
+  it('rejects a repeated prompt, more than 15, a path in origin, and an unknown key', () => {
+    const prompt = (i: number) => `Buyer question number ${i}?`
+    const bad = [
+      { indexable: true, prompts: [prompt(1), prompt(1)] },
+      { indexable: true, prompts: Array.from({ length: 16 }, (_, i) => prompt(i)) },
+      { indexable: true, origin: 'https://woolholm.com/play' },
+      { indexable: true, prompt: [prompt(1)] },
+    ]
+    for (const search of bad)
+      expect(FleetManifestSchema.safeParse({ ...valid, search }).success).toBe(false)
+  })
+
   it('leaves the goal fields absent until a product sets them', () => {
     const product = {
       northStar: 'session_completed',

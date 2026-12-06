@@ -213,6 +213,38 @@ export const FleetManifestSchema = z.strictObject({
     .default(null),
 
   /**
+   * What search and answer engines should make of production. Fleet checks it
+   * weekly: robots.txt, the sitemap, /llms.txt and the home page against
+   * `indexable`, and asks an answer engine each prompt to see whether the app is
+   * cited. Null = not declared, and fleet judges nothing but the home page.
+   */
+  search: z
+    .strictObject({
+      /**
+       * Whether production should be in search results. False for a private
+       * front door or an unreleased site; then NUXT_PUBLIC_INDEXABLE = "false"
+       * in wrangler.toml must make it so.
+       */
+      indexable: z.boolean(),
+      /**
+       * The public site's origin, when it is not `urls.prod` (woolholm.com
+       * for an app served at app.woolholm.com). No trailing slash.
+       */
+      origin: z
+        .url()
+        .regex(/^https:\/\/[^/]+$/, 'an https origin, no path')
+        .optional(),
+      /** Buyer questions, as a buyer would ask an assistant. At most 15: each costs a search a week. */
+      prompts: z
+        .array(z.string().trim().min(10).max(200))
+        .max(15)
+        .refine((list) => new Set(list).size === list.length, 'prompts must be unique')
+        .default([]),
+    })
+    .nullable()
+    .default(null),
+
+  /**
    * Secret NAMES the production Worker must have set. Values never appear
    * here. The dashboard compares this list against the names Cloudflare
    * reports, so a secret that was never `wrangler secret put` is a finding
