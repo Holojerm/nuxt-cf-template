@@ -19,6 +19,8 @@
 //   7. If mcp/wrangler.jsonc exists, its Worker is listed in `workers`.
 //   8. Every event the `product` block names (its `target.metric` included) is
 //      registered in shared/utils/analytics-events.ts or app-events.ts.
+//   9. `search.indexable` agrees with NUXT_PUBLIC_INDEXABLE in the production
+//      [vars]: false there, and only there, when the manifest says false.
 //
 // Reads the TOML with Bun's built-in parser, so this runs with no dependency
 // the app does not already have. It is a Bun script rather than a vitest case
@@ -162,6 +164,22 @@ if (manifest) {
       `fleet.json "${manifest.urls.prod}" vs wrangler.toml [vars] "${appUrl}"`,
       'the dashboard fetches /api/status relative to urls.prod, so it must be the origin the Worker serves',
     )
+  }
+
+  // ── 9. indexable ────────────────────────────────────────────────────────
+  // Unset means indexable (nuxt.config.ts runtimeConfig), so a private site that forgot
+  // the var is open to search while its manifest says it is not.
+  if (manifest.search) {
+    const indexable = wrangler.vars?.NUXT_PUBLIC_INDEXABLE !== 'false'
+    if (indexable !== manifest.search.indexable) {
+      report(
+        'search.indexable differs from NUXT_PUBLIC_INDEXABLE',
+        `fleet.json says ${manifest.search.indexable}; wrangler.toml [vars] NUXT_PUBLIC_INDEXABLE is ${JSON.stringify(wrangler.vars?.NUXT_PUBLIC_INDEXABLE ?? null)}`,
+        manifest.search.indexable
+          ? 'remove NUXT_PUBLIC_INDEXABLE = "false" from the production [vars]'
+          : 'set NUXT_PUBLIC_INDEXABLE = "false" in the production [vars]; fleet raises a critical finding while the site is open',
+      )
+    }
   }
 
   // ── 6. placeholders ─────────────────────────────────────────────────────
