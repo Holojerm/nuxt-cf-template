@@ -63,7 +63,7 @@ itself a fork). Three pieces, all shipped here so a fork gets them by syncing:
   make of production: `indexable` (false for a private front door or an unreleased site; check-fleet
   holds it equal to `NUXT_PUBLIC_INDEXABLE` in the production `[vars]`), `origin` when the public
   site is not `urls.prod`, and up to 15 buyer `prompts`. The fleet dashboard reads robots.txt, the
-  sitemap, `/llms.txt` and the home page against it weekly, and asks Gemini (with Google Search)
+  sitemap, `/llms.txt` and the home page against it weekly, and asks Claude (with web search)
   each prompt weekly to see whether the app is cited and who is instead; both land on the
   product's scoreboard (`hygiene`, `aeo`) for the `seo-content` routine. Write prompts the way a
   buyer would ask an assistant, not the way the site describes itself.
