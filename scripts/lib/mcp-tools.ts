@@ -14,7 +14,7 @@
 //
 // ── The contract that makes that sound ──────────────────────────────────────
 // A tool's name is a string literal, and its config is an object literal whose
-// `title`, `description` and three `annotations` hints are literals too. A call
+// `title`, `description`, `annotations.title` and three hints are literals too. A call
 // written any other way (a config held in a variable, a hint computed at
 // runtime) is reported as UNREADABLE rather than skipped. Failing closed costs a
 // false positive on a shape nobody needs; failing open is a tool that reaches a
@@ -49,6 +49,19 @@ const TOOL_NAME = /^[A-Za-z0-9_.-]{1,64}$/
 
 /** ChatGPT cuts a longer tool title; Claude's portal accepts it. */
 const MAX_TITLE = 60
+
+/**
+ * Shouted rules aimed at the model. Claude's submission asks the publisher to
+ * attest that no tool description instructs the model, and its reviewers read
+ * these words as exactly that. Case-sensitive: "must" in plain prose describing
+ * the tool ("the id must exist") is fine; "MUST" is a prompt.
+ *
+ * An error, not a warning: the attestation is yes or no, `bun run ci` output
+ * nobody reads once it passes, and the fix is always to say what the tool does
+ * and move any behaviour to a prompt or skill. These words have no other use in
+ * a description, so a false positive is a rewording, not a blocked build.
+ */
+const MODEL_INSTRUCTION = /\b(?:NEVER|ALWAYS|MUST(?: NOT)?|DO NOT|DON'T|IMPORTANT)\b/g
 
 /**
  * Comments replaced by spaces, every offset and newline kept, strings left
@@ -180,9 +193,11 @@ export function readMcpTools(source: string): { tools: McpTool[]; problems: McpT
       destructiveHint: null,
       openWorldHint: null,
     }
+    let annotationTitle: string | null = null
     const annotations = fields.get('annotations')
     if (annotations?.startsWith('{')) {
       for (const field of topLevelFields(annotations)) {
+        if (field.key === 'title') annotationTitle = stringLiteral(field.value)
         if (!TOOL_HINTS.includes(field.key as ToolHint)) continue
         if (field.value === 'true' || field.value === 'false') {
           hints[field.key as ToolHint] = field.value === 'true'
@@ -207,7 +222,22 @@ export function readMcpTools(source: string): { tools: McpTool[]; problems: McpT
     else if (tool.title.length > MAX_TITLE) {
       report(`\`title\` is ${tool.title.length} characters; keep it to ${MAX_TITLE}`)
     }
+    if (!annotationTitle) {
+      report(
+        'no `annotations.title` (a string literal): Claude’s directory reads the title from there, not the top-level `title`',
+      )
+    } else if (tool.title && annotationTitle !== tool.title) {
+      report(`\`annotations.title\` "${annotationTitle}" differs from \`title\` "${tool.title}"`)
+    }
     if (!tool.description) report('no `description` (a string literal)')
+    else {
+      const shouted = [...new Set(tool.description.match(MODEL_INSTRUCTION))]
+      if (shouted.length > 0) {
+        report(
+          `\`description\` instructs the model (${shouted.join(', ')}); say what the tool does and returns, and put behaviour in a prompt`,
+        )
+      }
+    }
     for (const hint of TOOL_HINTS) {
       if (hints[hint] === null) report(`\`annotations.${hint}\` is not set to true or false`)
     }

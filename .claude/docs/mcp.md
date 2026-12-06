@@ -32,11 +32,19 @@ server.registerTool(
     title: 'Search notes',
     description: 'Find notes by text',
     inputSchema: { query: z.string() },
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    annotations: {
+      title: 'Search notes',
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
   },
   async ({ query }) => { /* … */ },
 )
 ```
+
+- `annotations.title`: the same string as `title`. Claude's submission portal reads the title from here and flags a tool that has only the top-level one.
+- `description`: what the tool does and returns. Never an instruction to the model: Claude's submission asks the publisher to attest to that, and `mcp:check` fails on the shouted ones (NEVER, ALWAYS, MUST, MUST NOT, DO NOT, DON'T, IMPORTANT). Lowercase ones ("call again to keep listening", "keep lines short") pass the check, so read the descriptions before submitting. Behaviour belongs in a prompt or skill.
 
 - `readOnlyHint`: the tool changes nothing anywhere.
 - `destructiveHint`: it can delete or overwrite. False for a pure create, and always false on a read-only tool.

@@ -12,8 +12,10 @@
 // Rules:
 //
 //   1. Every `registerTool()` call in mcp/src is readable from source, and
-//      declares a `title`, a `description` and all three annotation hints
-//      (readOnlyHint, destructiveHint, openWorldHint) as literals.
+//      declares a `title`, the same `annotations.title`, a `description` and
+//      all three annotation hints (readOnlyHint, destructiveHint,
+//      openWorldHint) as literals, and its description shouts no instruction
+//      at the model (NEVER, ALWAYS, MUST…).
 //   2. No tool name is registered twice.
 //   3. mcp/package.json has a `version`.
 //   4. mcp/listing.json matches McpListingSchema (scripts/lib/mcp-listing.ts),
