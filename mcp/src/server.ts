@@ -120,7 +120,12 @@ export function createServer(env: Env): McpServer {
   // literals. The Claude and ChatGPT directories both refuse a listing with a
   // tool that lacks them, and they read them off the live server, so a missing
   // hint is found at review time rather than here. `bun run mcp:check` reads
-  // these calls from source and fails the build first.
+  // these calls from source and fails the build first. The title is repeated
+  // as `annotations.title`: Claude's submission portal reads it from there and
+  // flags every tool that has only the top-level one. A description says what
+  // the tool does and returns, never how the model should behave (no NEVER,
+  // ALWAYS, MUST): Claude's submission makes the publisher attest to that, and
+  // behaviour belongs in a prompt.
   //
   //   readOnlyHint     true when the tool changes nothing anywhere
   //   destructiveHint  true when it can delete or overwrite; false for a pure
@@ -132,7 +137,12 @@ export function createServer(env: Env): McpServer {
     {
       title: 'Who am I',
       description: 'Show the authenticated user this MCP connection acts as',
-      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+      annotations: {
+        title: 'Who am I',
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
     },
     async () => {
       // One call does the lookup and the authorization check, so there is no
@@ -152,7 +162,12 @@ export function createServer(env: Env): McpServer {
       title: 'Subscription status',
       description: 'Report the subscription entitlement for the authenticated user',
       inputSchema: { productKey: z.string().default('default') },
-      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+      annotations: {
+        title: 'Subscription status',
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
     },
     async ({ productKey }) => {
       // Every tool starts here, not with authProps(). A deleted account keeps

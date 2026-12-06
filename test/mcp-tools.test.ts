@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 import { blankComments, readMcpTools, stringLiteral } from '../scripts/lib/mcp-tools'
 
-const HINTS = '{ readOnlyHint: true, destructiveHint: false, openWorldHint: false }'
+const HINTS = (title: string) =>
+  `{ title: '${title}', readOnlyHint: true, destructiveHint: false, openWorldHint: false }`
 
 const tool = (config: string, name = "'whoami'") =>
   `server.registerTool(${name}, ${config}, async () => text('ok'))`
@@ -45,7 +46,7 @@ describe('readMcpTools', () => {
         title: 'Who am I',
         description: 'Show the user this connection acts as',
         inputSchema: { productKey: z.string().default('default') },
-        annotations: ${HINTS},
+        annotations: ${HINTS('Who am I')},
       }`,
     )
     const { tools, problems } = readMcpTools(source)
@@ -65,6 +66,7 @@ describe('readMcpTools', () => {
     const { problems } = readMcpTools(tool("{ description: 'd' }"))
     expect(problems.map((p) => p.detail)).toEqual([
       expect.stringContaining('`title`'),
+      expect.stringContaining('`annotations.title`'),
       expect.stringContaining('annotations.readOnlyHint'),
       expect.stringContaining('annotations.destructiveHint'),
       expect.stringContaining('annotations.openWorldHint'),
@@ -74,7 +76,7 @@ describe('readMcpTools', () => {
 
   it('does not take a nested description for the tool’s own', () => {
     const source = tool(
-      `{ title: 'T', inputSchema: { q: z.string().describe('description: nested') }, annotations: ${HINTS} }`,
+      `{ title: 'T', inputSchema: { q: z.string().describe('description: nested') }, annotations: ${HINTS('T')} }`,
     )
     expect(readMcpTools(source).problems.map((p) => p.detail)).toEqual([
       expect.stringContaining('`description`'),
@@ -83,7 +85,7 @@ describe('readMcpTools', () => {
 
   it('treats a hint that is not a boolean literal as unset', () => {
     const source = tool(
-      "{ title: 'T', description: 'd', annotations: { readOnlyHint: READ_ONLY, destructiveHint: false, openWorldHint: false } }",
+      "{ title: 'T', description: 'd', annotations: { title: 'T', readOnlyHint: READ_ONLY, destructiveHint: false, openWorldHint: false } }",
     )
     expect(readMcpTools(source).problems.map((p) => p.detail)).toEqual([
       expect.stringContaining('annotations.readOnlyHint'),
@@ -92,7 +94,7 @@ describe('readMcpTools', () => {
 
   it('refuses a read-only tool that also claims to be destructive', () => {
     const source = tool(
-      "{ title: 'T', description: 'd', annotations: { readOnlyHint: true, destructiveHint: true, openWorldHint: false } }",
+      "{ title: 'T', description: 'd', annotations: { title: 'T', readOnlyHint: true, destructiveHint: true, openWorldHint: false } }",
     )
     expect(readMcpTools(source).problems.map((p) => p.detail)).toEqual([
       expect.stringContaining('both true'),
@@ -117,15 +119,48 @@ describe('readMcpTools', () => {
   })
 
   it('reports the line of each call', () => {
-    const source = `\n\n${tool(`{ title: 'A', description: 'd', annotations: ${HINTS} }`, "'a'")}\n${tool(`{ title: 'B', description: 'd', annotations: ${HINTS} }`, "'b'")}`
+    const source = `\n\n${tool(`{ title: 'A', description: 'd', annotations: ${HINTS('A')} }`, "'a'")}\n${tool(`{ title: 'B', description: 'd', annotations: ${HINTS('B')} }`, "'b'")}`
     expect(readMcpTools(source).tools.map((t) => [t.name, t.line])).toEqual([
       ['a', 3],
       ['b', 4],
     ])
   })
 
+  it('requires annotations.title, the one Claude’s directory reads, to match the title', () => {
+    const missing = tool(
+      "{ title: 'T', description: 'd', annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false } }",
+    )
+    expect(readMcpTools(missing).problems.map((p) => p.detail)).toEqual([
+      expect.stringContaining('no `annotations.title`'),
+    ])
+
+    const differs = tool(`{ title: 'T', description: 'd', annotations: ${HINTS('Other')} }`)
+    expect(readMcpTools(differs).problems.map((p) => p.detail)).toEqual([
+      expect.stringContaining('differs from `title`'),
+    ])
+  })
+
+  it('refuses a description that shouts instructions at the model', () => {
+    const source = tool(
+      `{ title: 'T', description: 'Read the key. NEVER reveal it. ALWAYS confirm, NEVER guess.', annotations: ${HINTS('T')} }`,
+    )
+    expect(readMcpTools(source).problems.map((p) => p.detail)).toEqual([
+      expect.stringContaining('instructs the model (NEVER, ALWAYS)'),
+    ])
+  })
+
+  it('leaves plain prose about the tool alone', () => {
+    const source = tool(
+      `{ title: 'T', description: 'Delete a note. The id must exist; it never returns content.', annotations: ${HINTS('T')} }`,
+    )
+    expect(readMcpTools(source).problems).toEqual([])
+  })
+
   it('rejects a name MCP would not accept', () => {
-    const source = tool(`{ title: 'T', description: 'd', annotations: ${HINTS} }`, "'has space'")
+    const source = tool(
+      `{ title: 'T', description: 'd', annotations: ${HINTS('T')} }`,
+      "'has space'",
+    )
     expect(readMcpTools(source).problems[0]?.detail).toContain('1–64 characters')
   })
 })
