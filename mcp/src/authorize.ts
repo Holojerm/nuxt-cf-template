@@ -153,8 +153,17 @@ async function clientNameFor(env: Env, oauthReq: AuthRequest): Promise<string> {
 async function startSignin(request: Request, env: Env): Promise<Response> {
   // Validates client, redirect_uri, response type, PKCE — throws on failure.
   // Checked here so a bad request never costs the user a sign-in, and again at
-  // the callback, where the query comes back out of a cookie.
-  await env.OAUTH_PROVIDER.parseAuthRequest(request)
+  // the callback, where the query comes back out of a cookie. A malformed
+  // request is the client's error: a 400, not a Worker exception.
+  try {
+    await env.OAUTH_PROVIDER.parseAuthRequest(request)
+  } catch {
+    return htmlPage({
+      title: 'Connection not started',
+      body: '<h1>Connection not started</h1><p>This link is not a valid connection request. Go back to your AI client and connect again.</p>',
+      status: 400,
+    })
+  }
   const { requestId, cookie } = await beginSignin(new URL(request.url).searchParams.toString())
   return new Response(null, {
     status: 302,
