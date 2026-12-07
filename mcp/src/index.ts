@@ -7,6 +7,7 @@ import { createMcpHandler } from 'agents/mcp/server'
 import { defaultHandler } from './authorize'
 import { discoveryResponse, MCP_PATH } from './discovery'
 import type { Env } from './env'
+import { httpsRedirect } from './https'
 import { createServer } from './server'
 
 // Fresh handler per request so each one gets an isolated server instance and
@@ -44,6 +45,8 @@ export default {
   // The public discovery routes answer first. One of them, the Server Card,
   // lives under `apiRoute`, where the provider would demand a bearer token.
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const redirect = httpsRedirect(request)
+    if (redirect) return redirect
     const origin = new URL(request.url).origin
     return (await discoveryResponse(request, env)) ?? providerFor(origin).fetch(request, env, ctx)
   },
