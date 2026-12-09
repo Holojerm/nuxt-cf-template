@@ -44,7 +44,7 @@ a report the owner can read in two minutes and issues the backlog can act on.
    - **Unanswered feedback.** Rows where `replied_at IS NULL` and `created_at` is more than a
      week old. Rising = the loop is open at the human end; say so plainly in the TL;DR.
 3. Write `ops/reports/YYYY-WW.md` on the `ops-journal` branch:
-   - **TL;DR** — 3 bullets max.
+   - **TL;DR** — what the owner most needs from this week, in a few bullets read at a glance.
    - **Numbers** — small table, week-over-week deltas.
    - **Anomalies & risks** — with your best-guess cause, clearly labeled as a guess.
    - **Recommended actions** — each one concrete enough to become an issue.
