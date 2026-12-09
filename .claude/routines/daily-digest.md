@@ -10,7 +10,7 @@ operator: skip # fleet's weekly portfolio digest replaces it on an operator repo
 
 ## Purpose
 
-The one autonomous outbound action in the system: a single email to the owner, every day,
+Without autonomy grants, the one autonomous outbound action in the system: a single email to the owner, every day,
 summarizing what the routines (and the repo) did that day and what needs a human decision.
 
 On an operator repo (`_shared.md` › Operator grant) this routine does not exist: fleet's weekly
@@ -32,7 +32,7 @@ enables it there. If you are running on one anyway, send nothing, journal
    - **Done today** — grouped by function (bugs, support, analytics, marketing), one line each
      with links. Routines that didn't run or were skipped: one line at the bottom, not a
      section.
-   - Keep the whole email under ~30 lines. Quiet day → short email ("Quiet day: no issues, no
+   - Keep the email short enough to read on a phone in a minute. Quiet day → short email ("Quiet day: no issues, no
      support mail, CI green."). Always send, so a missing digest itself becomes a signal.
    - No customer PII beyond masked identifiers (`_shared.md` rule 4).
    - **Format** — send HTML in `htmlBody` and the same content as plain text in `body` (spam

@@ -154,7 +154,7 @@ only after a hypothesis has been confirmed (Phase 3).
    - Automated test if possible
    - One-off test script if no framework
    - Have it before fixing
-   - Use the `superpowers:test-driven-development` skill for writing proper failing tests
+   - In this repo, a Vitest test under `test/` that `bun run test` runs
 
 2. **Implement Single Fix**
    - Address the root cause identified
@@ -166,7 +166,7 @@ only after a hypothesis has been confirmed (Phase 3).
    - Test passes now?
    - No other tests broken?
    - Issue actually resolved?
-   - Use the `superpowers:verification-before-completion` skill before claiming success
+   - Run `bun run ci:fast` before claiming success, and `bun run ci` once before pushing
 
 4. **If Fix Doesn't Work**
    - STOP

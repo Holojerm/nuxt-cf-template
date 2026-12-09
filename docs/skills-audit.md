@@ -35,7 +35,7 @@ Context cost was never the problem: the 17 listed entries were about 640 tokens 
 | `ux-writing` | Owl-Listener/designer-skills | Interface or landing copy | Verb-first labels, the three-part error, empty states that lead to an action. Its neutral-voice defaults yield to `DESIGN.md` |
 | `a-b-test-design` | Owl-Listener/designer-skills | Proposing or judging a growth bet | Hypothesis form, one primary metric plus guardrails, no peeking, and "don't test at very low traffic", which fits these apps. The routine's 100-per-arm thresholds win |
 
-Some upstream descriptions point to skills we don't carry (`handoff-spec`, `form-design`, `doherty-threshold`). Those pointers are harmless.
+Some upstream descriptions point to skills we don't carry (`form-design`, `doherty-threshold`). Those pointers are harmless.
 
 ## Cut
 

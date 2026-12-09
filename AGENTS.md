@@ -173,7 +173,7 @@ Never hand-edit generated files in `public/`. Details and the redesign workflow:
   machine-checkable half, and `bun run test:a11y` runs axe in a real browser over every
   public route in both color modes — that one owns contrast ratios, landmark uniqueness,
   and heading order. Despite the name it runs **two** Playwright projects: the axe
-  sweep and `test/csp/` (see Security headers), so it is the browser gate rather than
+  sweep and `test/csp/` (the policy in `shared/security-headers.ts`), so it is the browser gate rather than
   just the a11y one.
 
 ### Dark Mode

@@ -6,7 +6,7 @@ Help local customers find the right business and turn searches into qualified ca
 
 ## Start With the Business Model
 
-Read existing product context at `.agents/product-marketing.md` (or `.claude/product-marketing.md`, including older `product-marketing-context.md` setups). Ask only for missing facts relevant to the request:
+Read the product context in `.claude/routines/routines.config.md`. Ask only for missing facts relevant to the request:
 
 - Business type: customers visit a storefront, staff travel to customers, both, or online only.
 - Actual operating locations, staffed hours, service coverage, services, and capacity.
