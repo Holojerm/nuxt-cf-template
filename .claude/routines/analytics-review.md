@@ -22,8 +22,7 @@ a report the owner can read in two minutes and issues the backlog can act on.
    exists). Look for: traffic and signup trends, error-rate changes, slowest/most-failing
    endpoints, feature usage shifts, and anything anomalous.
 
-   Four funnels now have first-party data behind them — check each one explicitly, because
-   they are where the money leaks and none of them existed in earlier reports:
+   Check each of these explicitly, because they are where the money leaks:
 
    - **Checkout abandonment.** `checkout_started` → `checkout_completed`, with
      `checkout_abandoned` in between (layers/billing/app/utils/checkout.ts). Segment by price id. A rise here
