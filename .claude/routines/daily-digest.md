@@ -59,5 +59,5 @@ enables it there. If you are running on one anyway, send nothing, journal
      Escape `<`, `>` and `&` in anything quoted from issues or mail.
 3. Send it via the Gmail connector (`htmlBody` + `body`). This routine is the explicit exception to the no-send rule
    in `_shared.md`, for exactly this one email to exactly this one recipient. If the connector
-   is unavailable or the owner email is a placeholder, journal the failure loudly instead.
+   is unavailable or the owner email is a placeholder, journal the failure on the entry's `escalations:` line instead.
 4. Journal your own run per `_shared.md` (recipient, sections included, or the failure).
