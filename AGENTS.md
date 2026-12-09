@@ -172,7 +172,7 @@ Never hand-edit generated files in `public/`. Details and the redesign workflow:
   anything pinned to a viewport edge. `bun run design:check` fails the build on the
   machine-checkable half, and `bun run test:a11y` runs axe in a real browser over every
   public route in both color modes — that one owns contrast ratios, landmark uniqueness,
-  and heading order. Despite the name it now runs **two** Playwright projects: the axe
+  and heading order. Despite the name it runs **two** Playwright projects: the axe
   sweep and `test/csp/` (see Security headers), so it is the browser gate rather than
   just the a11y one.
 
@@ -296,14 +296,13 @@ commit fails the Workers Builds check.
 
 When I ask you to build features in this project:
 
-1. **Check this file first** to stay aligned with the stack and patterns above.
-2. **Use NuxtUI components** — don't build custom components for things NuxtUI already has.
-3. **Nuxt auto-imports** mean you never need to import Vue primitives or Nuxt composables.
-4. **`db` and `schema` are auto-imported** in server routes by `@nuxthub/core` — never instantiate Drizzle manually.
-5. **Server routes go in `server/api/`**, frontend pages in `app/pages/`.
-6. **Validate all inputs with Zod** — both on the client (UForm schema) and server (`readValidatedBody`).
-7. **Ask before adding new dependencies** — prefer solving problems with what's already installed.
-8. **Comments that name a symbol, file, or column are checked** — `bun run mirror:check` resolves every backticked reference, so a rename that leaves a stale pointer fails the build. Keep references accurate, or drop them.
+1. **Use NuxtUI components** — don't build custom components for things NuxtUI already has.
+2. **Nuxt auto-imports** mean you never need to import Vue primitives or Nuxt composables.
+3. **`db` and `schema` are auto-imported** in server routes by `@nuxthub/core` — never instantiate Drizzle manually.
+4. **Server routes go in `server/api/`**, frontend pages in `app/pages/`.
+5. **Validate all inputs with Zod** — both on the client (UForm schema) and server (`readValidatedBody`).
+6. **Ask before adding new dependencies** — prefer solving problems with what's already installed.
+7. **Comments that name a symbol, file, or column are checked** — `bun run mirror:check` resolves every backticked reference, so a rename that leaves a stale pointer fails the build. Keep references accurate, or drop them.
 
 ---
 
