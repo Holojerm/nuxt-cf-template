@@ -166,7 +166,7 @@ only after a hypothesis has been confirmed (Phase 3).
    - Test passes now?
    - No other tests broken?
    - Issue actually resolved?
-   - Run `bun run ci:fast` before claiming success, and `bun run ci` once before pushing
+   - Run `bun run ci:fast` before claiming success; the full `bun run ci` runs on the pushed branch, not locally
 
 4. **If Fix Doesn't Work**
    - STOP
