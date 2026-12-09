@@ -320,9 +320,7 @@ the GitHub connector (update the pull request with `draft: false`).
 Never post a bot command (`@mergifyio queue`, `@mergifyio requeue`, `@mergifyio refresh` or any
 other). The cloud environment routines run in passes every comment Claude posts through a GitHub
 safety filter that rewrites a bot command (it inserts `·` characters and appends a note), and
-Mergify ignores a garbled command without saying so. Posting it again is rewritten the same way
-(woolholm#147 sat dequeued for two days after two requeues, 2026-11-21; frontier-terminal#805's
-queue comment never reached Mergify, 2026-12-01).
+Mergify ignores a garbled command without saying so. Posting it again is rewritten the same way.
 
 Routines move a PR into the merge queue without one:
 

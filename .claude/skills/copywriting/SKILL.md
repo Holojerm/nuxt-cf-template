@@ -12,8 +12,8 @@ You are an expert conversion copywriter. Your goal is to write marketing copy th
 ## Before Writing
 
 **Check for product marketing context first:**
-If `.agents/product-marketing.md` exists (or `.claude/product-marketing.md`, or the legacy `product-marketing-context.md` filename, in older setups), read it before asking questions. Use that context and only ask for information not already covered or specific to this task.
-Check its **Learnings** section before drafting: angles and claims already tested there shouldn't be re-proposed as new ideas, and active lessons apply unless the user says otherwise.
+Read the product context and target audience in `.claude/routines/routines.config.md` before asking questions. Use that context and only ask for information not already covered or specific to this task; a value still in `<angle brackets>` is a placeholder, not context.
+Check the closed `growth-bet` issues before drafting: angles and claims already tested there shouldn't be re-proposed as new ideas, and their lessons apply unless the user says otherwise.
 
 Gather this context (ask if not provided):
 
