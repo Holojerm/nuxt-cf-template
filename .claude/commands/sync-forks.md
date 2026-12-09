@@ -51,7 +51,8 @@ bun run layers:pull --all --sha <template sha>
   renumber by hand. The fork may already have ported the change: check its history first.
 - Set `fleet.json` › `template.syncedSha` to the commit you pulled at, not your checkout's `HEAD`.
   Fleet's drift and `template_layer_behind` rules read it and the lock.
-- Run `bun run ci` once, last, before pushing (`layers:check`, `fleet:check`, `crons:check` are in it).
+- Before pushing, run `bun run layers:check`, `fleet:check` and `crons:check`. The full `bun run ci`
+  runs on the pushed branch, not locally.
 
 ## Core files
 

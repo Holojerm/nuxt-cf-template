@@ -280,15 +280,14 @@ bun run mcp:pack      # Build the directory submission pack in mcp/.publish/ and
 bun run mcp:publish   # Publish the MCP worker to the official MCP Registry (CI does this on main; --dry-run to preview)
 ```
 
-Use `bun run ci:fast` while iterating; run the full `bun run ci` once before pushing.
-
-`bun run ci` is the merge gate. It is a gate on finished work, not a precondition for
-starting: iterate with `bun run ci:fast`, then run `bun run ci` once when you have something to
-merge, and again after any change you think is trivial. It runs every gate even after one fails
-and prints only the failures, so fix them all in one pass. If it fails, fix the failure; do not
-work around it. Both modes run the formatter in write mode, so formatting never fails a local
-run; commit what it rewrote. In CI (`CI` set) it runs `format:check` instead, so an unformatted
-commit fails the Workers Builds check.
+`bun run ci` is the merge gate, and CI runs it on the pushed branch. Do not run it locally:
+several agent sessions often share one machine, and a full gate from each overloads it. Push the
+draft PR and read the gate's check. It runs every gate even after one fails and prints only the
+failures, so fix them all in one push. If it fails, fix the failure; do not work around it.
+While iterating, run only the check you are fixing (one `vitest` file, `typecheck`, a single
+`*:check`), or `bun run ci:fast`. `ci:fast` runs the formatter in write mode, so commit what it
+rewrote; in CI (`CI` set) the gate runs `format:check` instead, so an unformatted commit fails
+the check.
 
 ---
 
