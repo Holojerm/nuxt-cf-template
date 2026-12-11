@@ -565,6 +565,13 @@ export default defineNuxtConfig({
     emailQueueName: '',
     // Transactional email (server/utils/email.ts). Empty key = no-op, so the
     // template runs without a Resend account.
+    // The directory reviewer's sign-in (server/utils/review-login.ts). Both
+    // empty = off. Set them as Worker secrets (NUXT_REVIEW_LOGIN_EMAIL,
+    // NUXT_REVIEW_LOGIN_PASSWORD) while a review is open; delete them after.
+    reviewLogin: {
+      email: '',
+      password: '',
+    },
     resend: {
       apiKey: '',
       // Must be an address on a domain you've verified in Resend, e.g.

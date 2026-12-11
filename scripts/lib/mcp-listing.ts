@@ -107,6 +107,22 @@ export const McpListingSchema = z.strictObject({
   /** Prompts a directory can offer as starting points. */
   prompts: z.array(line).default([]),
 
+  /**
+   * How a client signs in. `oauth` is the worker's own OAuth provider, with
+   * dynamic client registration (`/authorize`, `/token`, `/register`). `none`
+   * is a server that needs no account. ChatGPT reads this from the plugin's
+   * `mcp.json`; it has no other way to learn it.
+   */
+  auth: z.enum(['oauth', 'none']).default('oauth'),
+
+  /**
+   * How a directory reviewer signs in, for the review form: which address,
+   * which sign-in method, what sample data the account holds. Never the
+   * password itself: that goes in the portal's own field, not the repo.
+   * ChatGPT's reviewers can't use magic links, email or SMS codes, or MFA.
+   */
+  reviewAccount: z.string().default(''),
+
   /** What a reviewer runs. ChatGPT requires five positive and three negative. */
   testCases: z
     .strictObject({
@@ -173,6 +189,29 @@ export function resolveLinks(ctx: ListingContext) {
   }
 }
 
+/** ChatGPT shows at most this many starter prompts. */
+export const CHATGPT_MAX_PROMPTS = 3
+/** ChatGPT's limit on the capabilities list. */
+export const CHATGPT_MAX_CAPABILITIES = 20
+
+/**
+ * Words ChatGPT's review turns away in a listing's copy: prices, trials,
+ * discounts. A listing describes what the server does; selling happens in
+ * the app. Advice, not a gate: "free" can also mean free text.
+ */
+const PROMOTIONAL =
+  /\b(free|trials?|discounts?|promo(tion|tional)?s?|coupons?|pric(e|es|ing))\b|[$€£]\s?\d+/gi
+
+/** The words in a listing's copy that read as price or promotion. */
+export function promotionalWords(listing: McpListing): string[] {
+  const copy = [listing.title ?? '', listing.tagline, listing.summary, listing.description]
+  const found = new Set<string>()
+  for (const text of copy) {
+    for (const word of text.match(PROMOTIONAL) ?? []) found.add(word.toLowerCase())
+  }
+  return [...found]
+}
+
 export const listingTitle = (ctx: ListingContext) => ctx.listing.title ?? ctx.app.name
 
 /** The Streamable HTTP endpoint clients connect to. */
@@ -228,14 +267,15 @@ export function buildPluginManifest(ctx: ListingContext) {
           longDescription: listing.description,
           developerName: ctx.publisher.name,
           category: listing.categories[0],
-          capabilities: listing.useCases.length
+          capabilities: (listing.useCases.length
             ? listing.useCases
-            : ctx.tools.map((tool) => tool.title ?? tool.name),
+            : ctx.tools.map((tool) => tool.title ?? tool.name)
+          ).slice(0, CHATGPT_MAX_CAPABILITIES),
           websiteURL: links.website,
           supportURL: links.support,
           privacyPolicyURL: links.privacy,
           termsOfServiceURL: links.terms,
-          defaultPrompt: listing.prompts,
+          defaultPrompt: listing.prompts.slice(0, CHATGPT_MAX_PROMPTS),
           composerIcon: './assets/icon.png',
           logo: './assets/logo.png',
         },
@@ -259,11 +299,34 @@ export function buildPluginManifest(ctx: ListingContext) {
   }
 }
 
+/**
+ * How ChatGPT signs in to the server, as its `mcp.json` declares it. ChatGPT
+ * does not discover this: the review needs the endpoints written down, even
+ * though the worker also publishes them as OAuth metadata.
+ */
+export function pluginAuth(listing: McpListing) {
+  if (listing.auth === 'none') return { type: 'none' as const }
+  const origin = trimSlash(listing.url)
+  return {
+    type: 'oauth' as const,
+    authorizationUrl: `${origin}/authorize`,
+    tokenUrl: `${origin}/token`,
+    registrationUrl: `${origin}/register`,
+    client: { mode: 'dcr' as const },
+  }
+}
+
 /** `mcp.json` beside it: the one remote server the plugin connects to. */
 export function buildPluginMcpConfig(ctx: ListingContext) {
   return {
     $schema: 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json',
-    mcpServers: { [ctx.app.slug]: { type: 'streamable-http', url: mcpEndpoint(ctx.listing) } },
+    mcpServers: {
+      [ctx.app.slug]: {
+        type: 'streamable-http',
+        url: mcpEndpoint(ctx.listing),
+        extensions: { 'com.openai': { auth: pluginAuth(ctx.listing) } },
+      },
+    },
   }
 }
 
@@ -389,6 +452,16 @@ export function readiness(ctx: ListingContext) {
       'record the server in use and set demoRecordingUrl',
     ),
     check(listing.releaseNotes !== '', 'release notes', 'set releaseNotes for this version'),
+    check(
+      promotionalWords(listing).length === 0,
+      'no price or promotion in the listing copy',
+      `ChatGPT rejects listings that advertise prices or offers; reword: ${promotionalWords(listing).join(', ')}`,
+    ),
+    check(
+      listing.auth === 'none' || listing.reviewAccount !== '',
+      'a reviewer sign-in',
+      'ChatGPT reviewers need an account they can reach with a password: no magic link, emailed code or MFA. See .claude/docs/auth.md › Review sign-in, then describe it in reviewAccount',
+    ),
   ]
 
   return { registry, claude, chatgpt }
@@ -528,8 +601,12 @@ export function claudeSubmission(ctx: ListingContext): string {
     '',
     '## 6. Authentication',
     '',
-    'Sign-in required: yes, OAuth 2.0. The server supports dynamic client',
-    'registration, so leave the client ID and secret empty.',
+    ...(listing.auth === 'none'
+      ? ['Sign-in required: no.']
+      : [
+          'Sign-in required: yes, OAuth 2.0. The server supports dynamic client',
+          'registration, so leave the client ID and secret empty.',
+        ]),
     '',
     '## 7. Data handling',
     '',
@@ -538,6 +615,9 @@ export function claudeSubmission(ctx: ListingContext): string {
     '## 8. Test & launch',
     '',
     'Add the server as a custom connector in Claude and call every tool first.',
+    ...(listing.auth === 'none'
+      ? []
+      : [`Reviewer sign-in: ${listing.reviewAccount || '(missing)'}`, '']),
     'Prompts to run:',
     '',
     ...list(listing.testCases.positive.map((test) => `${test.prompt} → ${test.expected}`)),
