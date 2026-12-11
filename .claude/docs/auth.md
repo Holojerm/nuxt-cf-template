@@ -196,8 +196,8 @@ password account, for reviewers only, and only while a review is open.
 It is not a password system: no sign-up, no stored hash, no reset, one account.
 `POST /api/auth/review` is rate-limited per IP and compares SHA-256 digests in
 constant time (`server/utils/review-login.ts`). An app that wants real
-passwords enables the credentials layer instead (`.claude/docs/credentials.md`),
-and its reviewers sign up like anyone else.
+passwords enables the credentials layer instead, and its reviewers sign up like
+anyone else.
 
 ## Public API surface
 

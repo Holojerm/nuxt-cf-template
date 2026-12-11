@@ -199,7 +199,8 @@ export const CHATGPT_MAX_CAPABILITIES = 20
  * discounts. A listing describes what the server does; selling happens in
  * the app. Advice, not a gate: "free" can also mean free text.
  */
-const PROMOTIONAL = /\b(free|trials?|discounts?|promo(tion|tional)?s?|coupons?|pric(e|es|ing))\b|[$€£]\s?\d+/gi
+const PROMOTIONAL =
+  /\b(free|trials?|discounts?|promo(tion|tional)?s?|coupons?|pric(e|es|ing))\b|[$€£]\s?\d+/gi
 
 /** The words in a listing's copy that read as price or promotion. */
 export function promotionalWords(listing: McpListing): string[] {
