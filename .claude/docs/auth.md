@@ -173,6 +173,32 @@ Put the token in the **fragment** where possible, and scrub the rest through
 `app/utils/analytics-privacy.ts`. Analytics access is handed out far more freely
 than database access, which is exactly why nothing secret may travel there.
 
+## Review sign-in
+
+App directories review an app by signing in to it. ChatGPT's reviewers cannot
+open a magic link, read an emailed or texted code, or pass MFA, and an OAuth
+button only works with an account at that provider. So the template has one
+password account, for reviewers only, and only while a review is open.
+
+1. Pick a dedicated address nobody else signs in with (`review@<your domain>`):
+   the route marks it verified, so it must not be a real person's account.
+2. Set both secrets on the app's Worker:
+   `wrangler secret put NUXT_REVIEW_LOGIN_EMAIL` and
+   `wrangler secret put NUXT_REVIEW_LOGIN_PASSWORD` (16 characters or more).
+3. Sign in once yourself at `/login` (the "App review sign-in" card appears) and
+   give the account sample data, so the reviewer's test prompts have something
+   to find. Grant it whatever plan the reviewed tools need.
+4. Put the address and the password in the directory's review form, never in
+   the repo. `mcp/listing.json › reviewAccount` says how to sign in, not with what.
+5. When the review closes, `wrangler secret delete` both. The route 404s again
+   and the card disappears; the account itself stays, signed out.
+
+It is not a password system: no sign-up, no stored hash, no reset, one account.
+`POST /api/auth/review` is rate-limited per IP and compares SHA-256 digests in
+constant time (`server/utils/review-login.ts`). An app that wants real
+passwords enables the credentials layer instead (`.claude/docs/credentials.md`),
+and its reviewers sign up like anyone else.
+
 ## Public API surface
 
 `server/middleware/auth.ts` 401s every `/api/*` request without a valid session
