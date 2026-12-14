@@ -46,6 +46,7 @@ Ask the owner for what only they know. Do not invent any of it:
 - **`links.docs`**: a public page explaining how to connect and what the tools do. If none exists, offer to write it as a post in `content/blog/` (see `.claude/docs/seo.md`), which gives it a URL on the app's own domain.
 - **`links.support`**: an https page. ChatGPT does not accept an email address here.
 - **`demoRecordingUrl`**: a screen recording of the server in use. ChatGPT's review requires one. Only the owner can record it.
+- **`reviewAccount`**: how a directory reviewer signs in. ChatGPT's reviewers cannot use a magic link, an emailed or texted code, or MFA, so turn on the review sign-in (`.claude/docs/auth.md`, Review sign-in) and write which address and method, never the password.
 
 ### 3. Point the app at the server
 
@@ -95,7 +96,7 @@ Needs a verified OpenAI organization, and the owner or the Apps Management Write
    ```
 
    The body must be the token and nothing else.
-3. Reviewer access: they enter test credentials in the portal, never in the ZIP. This server signs in with a connect code from `/account`, so the reviewer needs an account they can sign in to.
+3. Reviewer access: they enter test credentials in the portal, never in the ZIP. The reviewer signs in through the worker's OAuth flow, which lands on the app's `/login`, so set the review sign-in's two secrets first, give that account sample data, and remove the secrets once the review closes.
 4. Submit for review. Feedback comes by email. After approval, they choose when to publish.
 
 ### 8. Say what happens next

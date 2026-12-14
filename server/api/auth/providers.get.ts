@@ -10,6 +10,7 @@
 // be tested without Nitro.
 
 import { describeOAuthProviders } from '../../utils/auth-providers'
+import { reviewLoginEmail } from '../../utils/review-login'
 
 export default defineEventHandler(() => {
   const config = useRuntimeConfig()
@@ -28,5 +29,8 @@ export default defineEventHandler(() => {
     // The dev-only email shortcut (server/api/auth/dev.post.ts). Compile-time
     // constant, so this is plain `false` in a production bundle.
     devSignIn: import.meta.dev,
+    // The directory reviewer's password form (server/api/auth/review.post.ts).
+    // Only whether it is on; never the address.
+    reviewSignIn: reviewLoginEmail(config.reviewLogin) !== null,
   }
 })

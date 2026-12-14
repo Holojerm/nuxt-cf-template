@@ -16,6 +16,8 @@
   ],
   "prerequisites": "An account. Add the server address in your AI client, sign in when it opens the app, and approve the connection.",
   "commerce": "",
+  "auth": "oauth",
+  "reviewAccount": "",
   "links": {
     "docs": "",
     "support": ""

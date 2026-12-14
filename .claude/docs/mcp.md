@@ -69,7 +69,9 @@ It reads source because the root install does not install `mcp/`'s dependencies,
 | `commerce` | Why and how the server takes payments. Empty means it takes none |
 | `links.docs`, `links.support` | Required by the directories. No default: write the pages |
 | `links.website`, `links.privacy`, `links.terms` | Optional overrides. Default to `fleet.json › urls.prod`, its `/privacy` and its `/terms` |
-| `prompts` | Starter prompts |
+| `auth` | `oauth` (the worker's own provider, the default) or `none`. Written into the ChatGPT plugin's `mcp.json` |
+| `reviewAccount` | How a directory reviewer signs in: the address and method, never the password. See `.claude/docs/auth.md`, Review sign-in |
+| `prompts` | Starter prompts. ChatGPT shows the first three |
 | `testCases` | What a reviewer runs. ChatGPT requires five positive and three negative |
 | `demoRecordingUrl`, `releaseNotes` | ChatGPT's review and listing |
 
@@ -135,6 +137,13 @@ A published version cannot be edited. `mcp:publish` asks the registry whether th
 - **`http`** is the same key, with the public half served at `https://<domain>/.well-known/mcp-registry-auth` instead of in DNS. Nothing in the template serves that file.
 
 The registry verifies the namespace, not the URL. A domain namespace is what lets a reader see that the name and the endpoint share an owner.
+
+### What ChatGPT's review checks that the others don't
+
+- **Sign-in, declared.** ChatGPT does not discover the OAuth endpoints. The pack's `mcp.json` carries them under `extensions["com.openai"].auth`: `/authorize`, `/token` and `/register` on the worker, client mode `dcr`. A server with `auth: "none"` declares `{ "type": "none" }`.
+- **A reviewer who can sign in.** No magic links, emailed or texted codes, or MFA. Turn on the review sign-in (`.claude/docs/auth.md`, Review sign-in), give the account sample data, and describe it in `reviewAccount`.
+- **Copy that doesn't sell.** No prices, trials, discounts or offers in the name or descriptions; `mcp:pack` flags the words. Signing in to an existing paid account is fine; selling a plan inside ChatGPT is not.
+- **A verified publisher.** The OpenAI organization that submits must have verified the person or business named as developer. That, the policy attestations and the submission itself are the owner's to do in the portal.
 
 ### ChatGPT's domain challenge
 

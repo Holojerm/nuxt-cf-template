@@ -94,4 +94,7 @@ else if (missingIcons.length) {
 section('Official MCP Registry (CI publishes when listing.json has publish: true)', ready.registry)
 section('Claude Connectors Directory (claude.ai/directory/manage)', ready.claude)
 section('ChatGPT directory (platform.openai.com/plugins)', ready.chatgpt)
+if (ctx.listing.reviewAccount) {
+  console.info(`\nReviewer sign-in, for both review forms: ${ctx.listing.reviewAccount}`)
+}
 console.info('\nRun /mcp-publish in Claude Code for the submission steps.\n')
