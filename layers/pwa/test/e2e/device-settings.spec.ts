@@ -146,6 +146,40 @@ test.describe('with notifications allowed', () => {
     await violations.assertClean()
   })
 
+  test('the test button waits for notifications, then says what the server did', async ({
+    signInAs,
+  }) => {
+    const { page } = await allowed(await signInAs(EMAIL, NAME))
+    await stubPushService(page, await fakeSubscription('push-test'))
+    // The route itself is push-routes.test.ts; a real send would leave for a
+    // push service this endpoint was never issued by.
+    const answers = [
+      { status: 200, json: { sent: 1, removed: 0, failed: 0 } },
+      { status: 200, json: { sent: 0, removed: 0, failed: 0 } },
+      { status: 429, json: { statusCode: 429, data: { retryAfter: 1800 } } },
+    ]
+    await page.route('**/api/pwa/push/send-test', (route) => route.fulfill(answers.shift()!))
+    const row = page.getByTestId('pwa-push-test')
+    const send = row.getByRole('button', { name: 'Send a test' })
+
+    await openSettings(page)
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+    await expect(send).toBeDisabled()
+    await expect(row.getByRole('status')).toHaveText(/Turn notifications on first/)
+
+    await notifications(page).click()
+    await expect(notifications(page)).toBeChecked()
+    await send.click()
+    await expect(row.getByRole('status')).toHaveText(/^Sent\./)
+    await send.click()
+    await expect(row.getByRole('status')).toHaveText(/nowhere to send it/)
+    await send.click()
+    await expect(row.getByRole('status')).toHaveText(/Try again in 30 minutes/)
+
+    await notifications(page).click()
+    await expect(notifications(page)).not.toBeChecked()
+  })
+
   test('a browser the last person subscribed in shows off for the next one', async ({
     signInAs,
   }) => {
