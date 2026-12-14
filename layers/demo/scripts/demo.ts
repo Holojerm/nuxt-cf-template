@@ -6,7 +6,7 @@
 //   demo screen <spec> [--app <name>] [--display <n>]
 //                                            screen mode: start recording, print the shot list
 //   demo mark <step|text>                    screen mode: stamp a step as it happens
-//   demo stop                                screen mode: finish, then render
+//   demo stop [--force]                      screen mode: finish, then render
 //   demo render <run-dir> [--preset a,b] [--gif]
 //                                            render a run again (other presets, a GIF)
 //   demo review [chatgpt|claude]             write demos/<ui>-review.json from mcp/listing.json
@@ -15,8 +15,8 @@
 //
 // Runs go to .demo/<spec>/<timestamp>/ (gitignored); the files to upload are in out/.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, join, relative, resolve } from 'node:path'
 
 import { reviewSpec } from './lib/listing-spec'
 import { login, recordBrowser } from './lib/record-browser'
@@ -101,6 +101,9 @@ async function main(): Promise<void> {
       await startScreen(spec, ROOT, runDir, {
         ...(flag('app') ? { app: flag('app')! } : {}),
         ...(display ? { display: Number(display) } : {}),
+      }).catch((error: unknown) => {
+        rmSync(runDir, { recursive: true, force: true })
+        throw error
       })
       shotList(spec)
       console.info(`Recording the screen into ${runDir}.`)
@@ -110,12 +113,24 @@ async function main(): Promise<void> {
     case 'mark': {
       const what = positional.join(' ')
       if (!what) throw new Error('Mark a step number, or give the caption text')
-      const event = mark(ROOT, what)
+      const { event, blocker } = mark(ROOT, what)
       console.info(`  ${event.t.toFixed(1)} s  ${event.caption ?? `step ${event.step}`}`)
+      if (blocker) {
+        console.error(
+          `  ✗ ${blocker}: the video shows that instead. Fix it before the next step; \`demo stop\` will not render this run.`,
+        )
+        process.exitCode = 1
+      }
       return
     }
     case 'stop': {
-      const { runDir } = await stopScreen(ROOT)
+      const { runDir, problems } = await stopScreen(ROOT)
+      if (problems.length && !rest.includes('--force')) {
+        for (const problem of problems) console.error(`  ✗ ${problem}`)
+        throw new Error(
+          `The recording showed the wrong window or tab, so it was not rendered. Record it again, or run \`demo render ${relative(ROOT, runDir)}\` after checking the footage yourself.`,
+        )
+      }
       await renderAndReport(runDir, undefined, rest.includes('--gif'))
       return
     }
