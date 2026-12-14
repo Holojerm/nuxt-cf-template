@@ -261,15 +261,23 @@ describe('customer.subscription.*', () => {
     ).toBeNull()
   })
 
-  it('carries latest_invoice as transaction_id on created only', async () => {
+  it('carries latest_invoice as transaction_id on created and on the update out of incomplete only', async () => {
     const created = await normalize(
       stripeEvent('customer.subscription.created', subscriptionObject()),
     )
     const updated = await normalize(
       stripeEvent('customer.subscription.updated', subscriptionObject()),
     )
+    const withPrevious = (previous_attributes: Record<string, unknown>) =>
+      normalize({
+        ...stripeEvent('customer.subscription.updated', subscriptionObject()),
+        data: { object: subscriptionObject(), previous_attributes },
+      })
     expect(created?.data.transaction_id).toBe('in_1')
     expect(updated?.data.transaction_id).toBeNull()
+    expect((await withPrevious({ status: 'incomplete' }))?.data.transaction_id).toBe('in_1')
+    expect((await withPrevious({ status: 'past_due' }))?.data.transaction_id).toBeNull()
+    expect((await withPrevious({ latest_invoice: 'in_0' }))?.data.transaction_id).toBeNull()
   })
 
   it('reads an expanded customer object and an expanded latest_invoice', async () => {

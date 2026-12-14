@@ -191,6 +191,12 @@ export default {
   `last_event_at`, and a subscription or adjustment event older than that is
   refused as `stale_event` — a delayed `subscription.updated{active}` cannot
   undo a cancel, and a delayed `past_due` cannot lock out a recovered payer.
+  A refused event still records the subscription's first invoice if the row
+  has none: only `created` and the `updated` out of `incomplete` name it, and a
+  sign-up paid after the subscription exists sends `created{incomplete}`, which
+  writes nothing. Both lifecycles recorded with test clocks (a renewal the card
+  declines, through dunning to `canceled`; a paid renewal) are replayed in
+  every delivery order by `layers/billing/test/stripe-test-clocks.test.ts`.
   Separately, `refunded` and `chargeback` are **terminal for lifecycle
   events**: only an adjustment sets them and only an adjustment (a reversal)
   clears them, so the routine `customer.subscription.updated` Stripe sends for a card

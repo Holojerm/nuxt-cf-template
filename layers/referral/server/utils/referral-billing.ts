@@ -74,7 +74,8 @@ export function createReferralOutcomeHandler(
       // The ref a later refund will name: the PaymentIntent for a pass, and for
       // a subscription its FIRST invoice — so a refund of a later renewal
       // finds no reward to claw back. Falls back to the subscription id when
-      // Stripe's `created` event named no invoice. Without a ref the reward is
+      // the event that created the row named no first invoice (a renewal
+      // delivered before the sign-up's events). Without a ref the reward is
       // unreachable by any clawback.
       await deps.reward(db, outcome.userId, {
         earnedFromRef:

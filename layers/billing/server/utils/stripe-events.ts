@@ -30,7 +30,11 @@ export const stripeEventSchema = z.object({
   // Seconds. The ordering key for a row (`last_event_at`); Stripe does not
   // guarantee delivery order.
   created: z.number(),
-  data: z.object({ object: z.record(z.string(), z.unknown()) }),
+  data: z.object({
+    object: z.record(z.string(), z.unknown()),
+    // On `*.updated` only: the old values of the fields that changed.
+    previous_attributes: z.record(z.string(), z.unknown()).nullish(),
+  }),
 })
 
 export type StripeEvent = z.infer<typeof stripeEventSchema>
@@ -157,12 +161,26 @@ function normalizeSubscription(event: StripeEvent): BillingEvent | null {
       scheduled_change: scheduled
         ? { action: 'cancel', effective_at: cancelAt ? iso(cancelAt) : null }
         : null,
-      // The first invoice, which only the `created` event can vouch for: on
-      // later events `latest_invoice` is whichever renewal came last.
-      transaction_id:
-        event.type === 'customer.subscription.created' ? idOf(sub.latest_invoice) : null,
+      transaction_id: isFirstInvoice(event) ? idOf(sub.latest_invoice) : null,
     },
   }
+}
+
+/**
+ * Does this event's `latest_invoice` name the subscription's first invoice? On
+ * later events it is whichever renewal came last. Two events can vouch for it:
+ * `created`, and the `updated` that moves a subscription out of `incomplete`,
+ * since only paying that first invoice does. A sign-up whose first payment is
+ * confirmed after the subscription exists (in the sandbox, 2026-12-13) sends
+ * `created{incomplete}`, which writes nothing, then that `updated{active}`:
+ * without the second, the first invoice was never recorded.
+ */
+function isFirstInvoice(event: StripeEvent): boolean {
+  if (event.type === 'customer.subscription.created') return true
+  return (
+    event.type === 'customer.subscription.updated' &&
+    event.data.previous_attributes?.status === 'incomplete'
+  )
 }
 
 async function normalizeCheckoutSession(
