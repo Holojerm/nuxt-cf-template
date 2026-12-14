@@ -1203,22 +1203,28 @@ async function dispatchBillingEvent(
       where: eq(tables.entitlements.billingRef, data.id),
       columns: { productKey: true, lastEventAt: true, firstTransactionId: true },
     })
-    // `created` can never be newer than another event for the same subscription,
-    // but Stripe stamps events in whole seconds and delivers out of order: the
-    // `updated` that activates a subscription often shares its second with the
-    // `created` that preceded it. Arriving late, `created` must not put the
-    // earlier status back. It still carries the one thing only it knows.
-    if (
-      prior?.lastEventAt &&
-      eventType === 'subscription.created' &&
-      occurredAt <= prior.lastEventAt
-    ) {
-      if (!prior.firstTransactionId && data.transaction_id) {
+    // An event too old to apply may still be the only one naming the first
+    // invoice (`created`, or the `updated` that paid it), so a late one
+    // records that before it is refused.
+    const backfillFirstTransaction = async () => {
+      if (prior && !prior.firstTransactionId && data.transaction_id) {
         await db
           .update(tables.entitlements)
           .set({ firstTransactionId: data.transaction_id })
           .where(eq(tables.entitlements.billingRef, data.id))
       }
+    }
+    // `created` can never be newer than another event for the same subscription,
+    // but Stripe stamps events in whole seconds and delivers out of order: the
+    // `updated` that activates a subscription often shares its second with the
+    // `created` that preceded it. Arriving late, `created` must not put the
+    // earlier status back.
+    if (
+      prior?.lastEventAt &&
+      eventType === 'subscription.created' &&
+      occurredAt <= prior.lastEventAt
+    ) {
+      await backfillFirstTransaction()
       return { kind: 'ignored', reason: 'stale_event' }
     }
     let productKey: string
@@ -1261,6 +1267,7 @@ async function dispatchBillingEvent(
         : null,
     })
     if (!applied) {
+      if (skipped === 'stale') await backfillFirstTransaction()
       return { kind: 'ignored', reason: skipped === 'stale' ? 'stale_event' : 'terminal_status' }
     }
     return { kind: 'subscription', userId, status, previousStatus, firstTransactionId }
