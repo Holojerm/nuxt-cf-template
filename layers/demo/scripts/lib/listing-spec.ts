@@ -63,6 +63,8 @@ export function reviewSpec(input: ListingInput, ui: keyof typeof UI = 'chatgpt')
   return {
     title: `${appName} — ${label} review demo`,
     capture: 'screen',
+    // Screen mode checks the visible tab is on this site at start and every mark.
+    baseUrl: UI[ui].url,
     viewport: 'wide',
     scale: 2,
     colorScheme: 'light',
