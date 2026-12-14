@@ -1,0 +1,15 @@
+{
+  "title": "Landing page tour",
+  "capture": "browser",
+  "baseUrl": "http://localhost:3000",
+  "viewport": "wide",
+  "intro": { "title": "My App", "subtitle": "A quick look at the home page", "ms": 2000 },
+  "outro": { "title": "My App", "subtitle": "Try it free", "ms": 2500 },
+  "presets": ["landscape", "square"],
+  "steps": [
+    { "goto": "/", "caption": "The home page, live", "holdMs": 1500 },
+    { "scroll": { "by": 700 }, "caption": "What it does, in one screen" },
+    { "scroll": { "by": 700 } },
+    { "goto": "/pricing", "caption": "One plan, monthly, cancel any time", "holdMs": 1800 }
+  ]
+}
