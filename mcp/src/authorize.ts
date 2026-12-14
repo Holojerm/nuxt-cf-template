@@ -56,12 +56,18 @@ const STYLE = `
     a { display: block; margin-top: .75rem; text-align: center; font-size: .875rem; color: #52525b; }`
 
 /** A page from this worker. `csp` is everything after the directives all pages share. */
-function htmlPage(opts: { title: string; body: string; csp?: string; status?: number }): Response {
+function htmlPage(opts: {
+  title: string
+  body: string
+  head?: string
+  csp?: string
+  status?: number
+}): Response {
   const html = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />${opts.head ? `\n  ${opts.head}` : ''}
   <title>${escapeHtml(opts.title)}</title>
   <style>${STYLE}
   </style>
@@ -93,22 +99,47 @@ function expiredPage(): Response {
   })
 }
 
+/** A native client's scheme (`cursor:`), or null for a web client. */
+function nativeScheme(uri: string): string | null {
+  const { protocol } = new URL(uri)
+  return protocol === 'https:' || protocol === 'http:' ? null : protocol
+}
+
 /**
- * What `form-action` must allow besides this origin. Chrome enforces the
- * directive against the redirect that follows a form POST, so without the
- * client's (already validated) redirect target the 302 from
- * completeAuthorization is blocked at the last step. A native client's
- * `cursor://…` has no origin, so it is allowed by scheme.
+ * The hop back to the client once the grant exists. Chrome holds every
+ * redirect after a form POST to the form's `form-action`, and a web client's
+ * callback may redirect on to origins nobody can list (chatgpt.com hands off to
+ * other OpenAI hosts). A meta refresh is a new navigation, not part of the
+ * submission, so the policy stops at this page. A native scheme leaves the
+ * browser on the first hop, so it keeps the 302, the launch that is known to
+ * work.
  */
-function redirectSource(redirectUri: string): string {
-  const url = new URL(redirectUri)
-  return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : url.protocol
+function returnToClient(redirectTo: string): Response {
+  if (nativeScheme(redirectTo)) {
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: redirectTo,
+        'Set-Cookie': clearSigninCookie,
+        'Cache-Control': 'no-store',
+      },
+    })
+  }
+  const href = escapeHtml(redirectTo)
+  const host = escapeHtml(new URL(redirectTo).host)
+  const response = htmlPage({
+    title: 'Connected',
+    head: `<meta http-equiv="refresh" content="0;url=${href}" />`,
+    body: `<h1>Connected</h1><a href="${href}">Continue to ${host}</a>`,
+  })
+  response.headers.append('Set-Cookie', clearSigninCookie)
+  return response
 }
 
 /** Where "Cancel" goes: back to a web client as access_denied. A native scheme gets no link. */
 function denyUrl(oauthReq: AuthRequest): string | null {
+  if (nativeScheme(oauthReq.redirectUri)) return null
   const url = new URL(oauthReq.redirectUri)
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
   url.searchParams.set('error', 'access_denied')
   if (oauthReq.state) url.searchParams.set('state', oauthReq.state)
   return url.toString()
@@ -123,6 +154,7 @@ function consentPage(opts: {
   const csrfToken = crypto.randomUUID()
   const redirect = new URL(opts.oauthReq.redirectUri)
   const deny = denyUrl(opts.oauthReq)
+  const scheme = nativeScheme(opts.oauthReq.redirectUri)
   const response = htmlPage({
     title: `Connect ${opts.clientName}`,
     body: `
@@ -135,7 +167,8 @@ function consentPage(opts: {
       <button type="submit">Approve</button>
       ${deny ? `<a href="${escapeHtml(deny)}">Cancel</a>` : ''}
     </form>`,
-    csp: `form-action 'self' ${redirectSource(opts.oauthReq.redirectUri)}`,
+    // A native client's 302 (returnToClient) is held to this, so its scheme stays allowed.
+    csp: `form-action 'self'${scheme ? ` ${scheme}` : ''}`,
   })
   response.headers.append(
     'Set-Cookie',
@@ -230,10 +263,7 @@ async function finishSignin(request: Request, env: Env): Promise<Response> {
     metadata: { clientName },
     props: { userId: redeemed.userId, grantedAt: now, clientName } satisfies AuthProps,
   })
-  return new Response(null, {
-    status: 302,
-    headers: { Location: redirectTo, 'Set-Cookie': clearSigninCookie, 'Cache-Control': 'no-store' },
-  })
+  return returnToClient(redirectTo)
 }
 
 export const defaultHandler = {
