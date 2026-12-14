@@ -31,6 +31,7 @@ export const DEFAULT_REPO = 'Holojerm/nuxt-cf-template'
 export const TEMPLATE_LAYERS: readonly string[] = [
   'billing',
   'credentials',
+  'demo',
   'feedback',
   'files',
   'pwa',

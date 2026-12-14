@@ -63,6 +63,7 @@ Licences and copyright lines for every source are in `.claude/skills/THIRD_PARTY
 | `/db-migrate` | `/db-migrate` | Run the full Drizzle migration workflow |
 | `/new-feature` | `/new-feature FeatureName` | Full stack scaffold: component + API routes + schema |
 | `/routines` | `/routines sync\|status\|enable\|disable\|run` | Manage the cloud operations routines defined in `.claude/routines/` |
+| `/demo-video` | `/demo-video [review chatgpt\|<spec>\|<what to show>]` | Record a demo video: the ChatGPT review video of the listing's test cases, a walkthrough or a social clip — see [demo.md](demo.md) |
 | `/mcp-publish` | `/mcp-publish [check\|registry\|claude\|chatgpt]` | List the app's own MCP server (`mcp/`) in the MCP Registry, Claude's directory and ChatGPT's — see [mcp.md](mcp.md) |
 
 ## Operations Routines (`.claude/routines/`)
