@@ -45,7 +45,7 @@ Ask the owner for what only they know. Do not invent any of it:
 - **The registry name.** Either `io.github.<owner>/<name>` with `"auth": "github-oidc"` (nothing to set up; `<owner>` is the GitHub owner of this repository), or `<reversed-domain>/<name>` with `"auth": "dns"` for a domain they control (one TXT record and one repository secret; the commands are in `.claude/docs/mcp.md` › Registry auth).
 - **`links.docs`**: a public page explaining how to connect and what the tools do. If none exists, offer to write it as a post in `content/blog/` (see `.claude/docs/seo.md`), which gives it a URL on the app's own domain.
 - **`links.support`**: an https page. ChatGPT does not accept an email address here.
-- **`demoRecordingUrl`**: a screen recording of the server in use. ChatGPT's review requires one. Only the owner can record it.
+- **`demoRecordingUrl`**: a public, no-login link to a recording of the test cases running in ChatGPT. ChatGPT's review requires one. `/demo-video review chatgpt` records it; where it is hosted is the owner's call.
 - **`reviewAccount`**: how a directory reviewer signs in. ChatGPT's reviewers cannot use a magic link, an emailed or texted code, or MFA, so turn on the review sign-in (`.claude/docs/auth.md`, Review sign-in) and write which address and method, never the password.
 
 ### 3. Point the app at the server
