@@ -59,17 +59,22 @@ export function cursorScript(): void {
       setTimeout(() => el.remove(), 600)
     }
 
+    // Cast rather than typed listeners: the typecheck project that sees this
+    // file has Workers types, whose global addEventListener hands out Event.
+    const options = { capture: true, passive: true }
     addEventListener(
       'mousemove',
       (event) => {
-        cursor.style.transform = `translate(${event.clientX - 3}px, ${event.clientY - 2}px)`
+        const { clientX, clientY } = event as MouseEvent
+        cursor.style.transform = `translate(${clientX - 3}px, ${clientY - 2}px)`
       },
-      { capture: true, passive: true },
+      options,
     )
-    addEventListener('mousedown', (event) => ring(event.clientX, event.clientY), {
-      capture: true,
-      passive: true,
-    })
+    addEventListener(
+      'mousedown',
+      (event) => ring((event as MouseEvent).clientX, (event as MouseEvent).clientY),
+      options,
+    )
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install)
   else install()
