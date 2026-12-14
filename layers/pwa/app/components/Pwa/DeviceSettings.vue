@@ -13,6 +13,9 @@
 const toast = useToast()
 const install = usePwaInstall()
 const push = usePushSubscription()
+const pushTest = usePushTest()
+// A result is about the subscription it was sent to; flipping the switch ends that one.
+watch(push.subscribed, () => pushTest.reset())
 
 // Everything below depends on the browser, so the server renders nothing and
 // the card appears once this is true.
@@ -37,6 +40,28 @@ const showPush = computed(() => push.configured)
 // fades only the control (the `ui` override in the template): NuxtUI fades the
 // whole row below AA contrast, and this is the state where the words matter most.
 const blocked = computed(() => push.permission.value === 'denied')
+
+// What the test row says.
+const testMessage = computed(() => {
+  if (!push.subscribed.value) return 'Turn notifications on first, then send yourself a test.'
+  const state = pushTest.state.value
+  switch (state.kind) {
+    case 'sent':
+      return state.count === 1
+        ? 'Sent. It should arrive in a few seconds.'
+        : `Sent to your ${state.count} browsers with notifications on. It should arrive in a few seconds.`
+    case 'none':
+      return 'There was nowhere to send it. Turn notifications off and on again, then try again.'
+    case 'limited': {
+      const minutes = Math.ceil(state.retryAfterSeconds / 60)
+      return `You have sent a few already. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`
+    }
+    case 'failed':
+      return 'Could not send it. Check your connection, then try again.'
+    default:
+      return 'Check that notifications reach this device.'
+  }
+})
 
 async function installApp(): Promise<void> {
   await install.prompt()
@@ -115,6 +140,24 @@ async function setNotifications(on: boolean): Promise<void> {
             Notifications from this site are blocked in your browser. Allow them in the browser's
             site settings, then come back.
           </p>
+          <div
+            v-else
+            class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+            data-testid="pwa-push-test"
+          >
+            <p class="text-sm text-muted" role="status">{{ testMessage }}</p>
+            <UButton
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-bell-ring"
+              class="min-touch shrink-0"
+              :disabled="!push.subscribed.value || push.pending.value"
+              :loading="pushTest.state.value.kind === 'sending'"
+              @click="pushTest.send"
+            >
+              Send a test
+            </UButton>
+          </div>
         </template>
       </div>
     </div>

@@ -18,6 +18,13 @@ import type { PushKeys, PushResult } from './push-send'
 export const PUSH_LIMIT = { name: 'pwa-push', limit: 20, windowSeconds: 60 }
 
 /**
+ * The test notification, per account on top of `PUSH_LIMIT`. Enough to try a
+ * second device or retry after fixing a setting, too few to make a phone buzz
+ * on a loop.
+ */
+export const PUSH_TEST_LIMIT = { name: 'pwa-push-test', limit: 5, windowSeconds: 60 * 60 }
+
+/**
  * The app's VAPID keys, or null when push is not set up (or the layer is off).
  * Pass the event inside a request; a task or queue consumer has none.
  */
