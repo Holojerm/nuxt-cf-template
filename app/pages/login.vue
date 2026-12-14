@@ -125,6 +125,23 @@ const { pending: devPending, run: signInAsDev } = useAsyncAction(
   { errorTitle: 'Could not sign in' },
 )
 
+// ── Review sign-in ──────────────────────────────────────────────────────────
+// Only while the owner has set a reviewer account (server/utils/review-login.ts).
+const reviewSchema = z.object({
+  email: z.string().email('Enter a valid email address'),
+  password: z.string().min(1, 'Enter the password'),
+})
+const reviewState = reactive({ email: '', password: '' })
+
+const { pending: reviewPending, run: signInAsReviewer } = useAsyncAction(
+  async () => {
+    await $fetch('/api/auth/review', { method: 'POST', body: { ...reviewState } })
+    await refreshSession()
+    await navigateTo(redirectTarget.value)
+  },
+  { errorTitle: 'Could not sign in' },
+)
+
 useSeo({
   title: 'Sign in',
   description: `Sign in to ${config.public.appName}.`,
@@ -299,6 +316,40 @@ useSeo({
         </UFormField>
         <UButton type="submit" color="neutral" variant="outline" :loading="devPending" block>
           Sign in as this user
+        </UButton>
+      </UForm>
+    </UCard>
+
+    <!-- Only while NUXT_REVIEW_LOGIN_EMAIL and _PASSWORD are set, for a directory's
+         app reviewers, who cannot open a magic link. -->
+    <UCard v-if="auth?.reviewSignIn">
+      <template #header>
+        <div class="flex items-center gap-2">
+          <UIcon name="i-lucide-clipboard-check" class="text-muted" />
+          <span class="text-sm font-medium text-highlighted">App review sign-in</span>
+        </div>
+      </template>
+
+      <UForm
+        :schema="reviewSchema"
+        :state="reviewState"
+        class="flex flex-col gap-4"
+        @submit="signInAsReviewer()"
+      >
+        <p class="text-sm text-muted">For app directory reviewers, with the account we gave you.</p>
+        <UFormField label="Email" name="email">
+          <UInput v-model="reviewState.email" type="email" autocomplete="username" class="w-full" />
+        </UFormField>
+        <UFormField label="Password" name="password">
+          <UInput
+            v-model="reviewState.password"
+            type="password"
+            autocomplete="current-password"
+            class="w-full"
+          />
+        </UFormField>
+        <UButton type="submit" color="neutral" variant="outline" :loading="reviewPending" block>
+          Sign in
         </UButton>
       </UForm>
     </UCard>

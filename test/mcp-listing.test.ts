@@ -14,6 +14,7 @@ import {
   claudeSubmission,
   listingProblems,
   McpListingSchema,
+  promotionalWords,
   namespaceDomain,
   readiness,
   SERVER_JSON_SCHEMA,
@@ -286,7 +287,26 @@ describe('readiness', () => {
       `${CHATGPT_NEGATIVE_CASES} negative test cases`,
       'a demo recording',
       'release notes',
+      'a reviewer sign-in',
     ])
+  })
+
+  it('wants a reviewer sign-in only from a server that has accounts', () => {
+    const signIn = (ctx: ListingContext) =>
+      readiness(ctx).chatgpt.find((item) => item.label === 'a reviewer sign-in')?.ok
+    expect(signIn(CTX)).toBe(false)
+    expect(signIn(with_({ reviewAccount: 'review@notes.example, password sign-in' }))).toBe(true)
+    expect(signIn(with_({ auth: 'none' }))).toBe(true)
+  })
+
+  it('flags prices and offers in the copy ChatGPT reviews', () => {
+    expect(promotionalWords(LISTING)).toEqual([])
+    const sales = with_({
+      description: 'Your first session is free, then $20 a month. See our pricing.',
+    })
+    expect(promotionalWords(sales.listing)).toEqual(['free', '$20', 'pricing'])
+    const item = readiness(sales).chatgpt.find((check) => check.label.startsWith('no price'))
+    expect(item?.ok).toBe(false)
   })
 })
 
@@ -309,8 +329,33 @@ describe('the ChatGPT plugin package', () => {
     ])
     expect(openai.review.commerce).toBe(false)
     expect(buildPluginMcpConfig(CTX).mcpServers).toEqual({
-      notes: { type: 'streamable-http', url: 'https://mcp.notes.example/mcp' },
+      notes: {
+        type: 'streamable-http',
+        url: 'https://mcp.notes.example/mcp',
+        extensions: {
+          'com.openai': {
+            auth: {
+              type: 'oauth',
+              authorizationUrl: 'https://mcp.notes.example/authorize',
+              tokenUrl: 'https://mcp.notes.example/token',
+              registrationUrl: 'https://mcp.notes.example/register',
+              client: { mode: 'dcr' },
+            },
+          },
+        },
+      },
     })
+  })
+
+  it('tells ChatGPT a server without accounts needs no sign-in', () => {
+    const server = buildPluginMcpConfig(with_({ auth: 'none' })).mcpServers.notes
+    expect(server?.extensions['com.openai'].auth).toEqual({ type: 'none' })
+  })
+
+  it('keeps to ChatGPT’s three starter prompts', () => {
+    const prompts = ['One.', 'Two.', 'Three.', 'Four.']
+    const manifest = buildPluginManifest(with_({ prompts }))
+    expect(manifest.extensions['com.openai'].interface.defaultPrompt).toEqual(prompts.slice(0, 3))
   })
 
   it('declares commerce only when the listing describes it', () => {
