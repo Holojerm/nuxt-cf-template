@@ -160,6 +160,7 @@ describe('reviewSpec', () => {
   it('shows every positive case, then every negative, in order, as a valid screen spec', () => {
     const spec = parseSpec(reviewSpec({ appName: 'Sinew', listing }))
     expect(spec.capture).toBe('screen')
+    expect(spec.baseUrl).toBe('https://chatgpt.com/')
     const chats = spec.steps.filter((step) => 'chat' in step)
     expect(chats).toHaveLength(8)
     expect(chats[7]).toMatchObject({ caption: 'Should not act 3 of 3: Off topic 3' })
