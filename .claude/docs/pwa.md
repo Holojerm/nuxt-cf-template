@@ -21,8 +21,8 @@ The pwa layer (`layers/pwa/`): a service worker, the page it shows when a naviga
 | `/pwa-example` | `layers/pwa/app/pages/pwa-example.vue`, `layers/pwa/server/api/pwa/example/` | Dev only: the worked example of an offline route and the outbox, and what the browser spec drives |
 | `sendPush()` | `layers/pwa/server/utils/push.ts`, with `push-send.ts` and `push-crypto.ts` beside it | One notification to every browser a person turned them on in. See Push |
 | `push_subscriptions` | `layers/pwa/server/db/schema.ts`, `layers/pwa/server/utils/push-subscriptions.ts` | One row per browser. Deleted with the account, listed in the data export |
-| `/api/pwa/push/*` | `layers/pwa/server/api/pwa/push/` | `key` (GET), `subscribe`, `unsubscribe`, `status` (POST). Signed-in only; 404 without VAPID keys |
-| `usePwaInstall()`, `usePushSubscription()` | `layers/pwa/app/composables/` | Install state and prompt; permission, subscribe, unsubscribe |
+| `/api/pwa/push/*` | `layers/pwa/server/api/pwa/push/` | `key` (GET), `subscribe`, `unsubscribe`, `status`, `send-test` (POST). Signed-in only; 404 without VAPID keys |
+| `usePwaInstall()`, `usePushSubscription()`, `usePushTest()` | `layers/pwa/app/composables/` | Install state and prompt; permission, subscribe, unsubscribe; the test notification |
 | `<PwaDeviceSettings />` | `layers/pwa/app/components/Pwa/DeviceSettings.vue` | The card that uses both. Also at `/settings/device` |
 
 **Until an app names `offlineRoutes`, the worker caches one thing: the offline page.** Every navigation goes to the network, and the cached page is the answer only when the fetch itself fails. A 404 or a 500 is an answer and goes through untouched. Scripts, styles, API calls and images never pass through the worker, and nothing a signed-in person sees is written to a cache. What changes once routes are named is under Offline routes.
@@ -155,6 +155,7 @@ await sendPush(userId, { title: 'Your plan changed', body: 'Coach moved Thursday
 - **Ten subscriptions per account** (`MAX_PUSH_SUBSCRIPTIONS_PER_USER`); the oldest makes room. Each send is one subrequest per row.
 - **The message** is `{ title, body, url }`. Title and body are clipped to 100 and 300 characters. `url` must be same-origin: a click focuses a window already on it or opens one, and anything else goes to the home page. `pushsubscriptionchange` is not handled.
 - **Nothing is cached.** The worker shows the notification and keeps nothing.
+- **A test notification on demand.** `POST /api/pwa/push/send-test` sends one push to every browser the caller turned notifications on in, and only theirs, and answers `deliverPush`'s counts (all zeros: nothing stored). Five an hour per account (`PUSH_TEST_LIMIT`), on top of the shared push budget. The settings card's "Send a test" button calls it, so push can be checked on a real phone without the product having to cause one.
 - **From a Worker that is not the app** (a fork's MCP worker, say), call `deliverPush({ db, keys: { publicKey, privateKey, subject }, fetch? }, userId, message)` from `push-send.ts`; `sendPush` is that call with the app's config filled in. Its imports stop at drizzle, the layer's own schema and `#server/utils/log` (a leaf), so a plain Worker's program needs only a `#server/*` path and `@cloudflare/workers-types`. `db` is any Drizzle client whose schema has the layer's tables (`PushDb`). That Worker needs both VAPID keys as its own secrets, the same pair as the app's, and `subject` is the app's URL unless `NUXT_PWA_VAPID_SUBJECT` says otherwise.
 
 ### Keys
@@ -179,7 +180,7 @@ bun layers/pwa/scripts/vapid-keys.ts --env >> .env
 
 `usePushSubscription()` gives `configured`, `supported`, `permission`, `subscribed`, `pending`, and `refresh()`, `subscribe()`, `unsubscribe()`. Only `subscribe()` asks the browser for permission, so call it from a click.
 
-`<PwaDeviceSettings />` is the card built on both. Notifications are off until the person turns the switch on, the permission question appears only then, and a row with nothing to offer is left out (the whole card too). Put it on the app's own settings page; `/settings/device` hosts it for an app that has not.
+`<PwaDeviceSettings />` is the card built on both. Notifications are off until the person turns the switch on, the permission question appears only then, and a row with nothing to offer is left out (the whole card too). Under the switch, "Send a test" (`usePushTest()`) says whether the push service took it, that there was nowhere to send it, that the hourly limit is reached, or that it failed; it is disabled until notifications are on. Put it on the app's own settings page; `/settings/device` hosts it for an app that has not.
 
 ## Changing the worker
 
@@ -203,7 +204,7 @@ Offline routes and the outbox are tested in Chromium only, against `nuxt dev`. N
 - **A weak connection.** The specs cut the network cleanly. A navigation that hangs is not timed out by the worker: the person waits for the browser to give up before the kept copy shows.
 - **Storage running out.** A copy that cannot be stored is skipped silently; a write that cannot be stored makes `send()` throw.
 
-Headless Chromium under Playwright has no push service and answers "denied" to every notification permission, whatever a context is granted. So `device-settings.spec.ts` replaces `PushManager.subscribe` and the permission answer, and `pwa.spec.ts` hands the worker a real push over CDP and records the `showNotification` call it makes. Not covered by any test: a message accepted by a real push service and shown on a device, the browser's own permission dialog, Safari and iOS in any form, Firefox, and a click on a real notification (`notificationclick` is unit-tested against a fake scope). Check those by hand on a deployed app with keys set before relying on push.
+Headless Chromium under Playwright has no push service and answers "denied" to every notification permission, whatever a context is granted. So `device-settings.spec.ts` replaces `PushManager.subscribe` and the permission answer, and `pwa.spec.ts` hands the worker a real push over CDP and records the `showNotification` call it makes. Not covered by any test: a message accepted by a real push service and shown on a device, the browser's own permission dialog, Safari and iOS in any form, Firefox, and a click on a real notification (`notificationclick` is unit-tested against a fake scope). Check those by hand on a deployed app with keys set before relying on push: on the phone, add the app to the Home Screen, turn notifications on, and tap "Send a test".
 
 ## Removing it
 

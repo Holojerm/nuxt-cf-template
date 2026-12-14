@@ -1,10 +1,12 @@
-// The four push routes: what each must do first, read off the route files
+// The push routes: what each must do first, read off the route files
 // (Vite resolves `?raw` at transform time; workerd has no filesystem), then the
 // handlers themselves with the session, the limiter and the config replaced.
 
 import { env } from 'cloudflare:test'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { generateVapidKeys } from '../server/utils/push-crypto'
+import { PUSH_TEST_LIMIT } from '../server/utils/push'
 import { generateBrowserKeys } from './lib/push-receiver'
 
 const SOURCES = import.meta.glob<string>('../server/api/pwa/push/*.ts', {
@@ -18,9 +20,10 @@ const ROUTES = Object.entries(SOURCES).map(([file, source]) => ({
 }))
 
 describe('every push route', () => {
-  it('is one of the four this file knows about', () => {
+  it('is one of the five this file knows about', () => {
     expect(ROUTES.map((entry) => entry.route).sort()).toEqual([
       'key.get.ts',
+      'send-test.post.ts',
       'status.post.ts',
       'subscribe.post.ts',
       'unsubscribe.post.ts',
@@ -59,9 +62,32 @@ vi.mock('@nuxthub/db', async () => {
   const schema = await import('~~/server/db/schema')
   return { db: drizzle(env.DB, { schema }) }
 })
-vi.mock('#server/utils/rate-limit', () => ({
-  rateLimit: async (_event: unknown, limit: { name: string }) => void calls.push(limit.name),
-}))
+// The push budget is only recorded. The test notification's per-account budget
+// is counted for real in D1 (the H3 wrapper's own db import does not resolve
+// here), since that limit is what the route promises.
+interface Limit {
+  name: string
+  limit: number
+  windowSeconds: number
+  identifier?: string
+}
+vi.mock('#server/utils/rate-limit', async (importActual) => {
+  const actual = await importActual<typeof import('#server/utils/rate-limit')>()
+  const { drizzle } = await import('drizzle-orm/d1')
+  const schema = await import('~~/server/db/schema')
+  const store = actual.d1RateLimitStore(drizzle(env.DB, { schema }))
+  return {
+    rateLimit: async (_event: unknown, limit: Limit) => {
+      calls.push(limit.identifier ? `${limit.name}:${limit.identifier}` : limit.name)
+      if (limit.name !== 'pwa-push-test') return
+      const verdict = await actual.checkRateLimit(
+        { store },
+        { key: `${limit.name}:${limit.identifier}`, ...limit },
+      )
+      if (!verdict.allowed) throw Object.assign(new Error('429'), { statusCode: 429 })
+    },
+  }
+})
 
 type Handler = (event: { body?: unknown }) => Promise<unknown>
 const handlers: Record<string, Handler> = {}
@@ -84,6 +110,7 @@ beforeAll(async () => {
   vi.stubGlobal('useRuntimeConfig', () => ({
     pwa: { vapidPrivateKey: config.privateKey, vapidSubject: '' },
     public: {
+      appName: 'My App',
       appUrl: config.appUrl,
       pwa: { enabled: config.enabled, vapidPublicKey: config.publicKey },
     },
@@ -93,7 +120,13 @@ beforeAll(async () => {
     if (!signedInAs) throw Object.assign(new Error('401'), { statusCode: 401 })
     return { user: { id: signedInAs } }
   })
-  for (const name of ['key.get', 'status.post', 'subscribe.post', 'unsubscribe.post']) {
+  for (const name of [
+    'key.get',
+    'status.post',
+    'subscribe.post',
+    'unsubscribe.post',
+    'send-test.post',
+  ]) {
     handlers[name] = (await import(`../server/api/pwa/push/${name}.ts`))
       .default as unknown as Handler
   }
@@ -113,6 +146,7 @@ async function subscription(endpoint = PHONE) {
 
 beforeEach(async () => {
   await env.DB.exec('DELETE FROM push_subscriptions')
+  await env.DB.exec('DELETE FROM rate_limits')
   calls.length = 0
   signedInAs = 'user-ada'
   config = {
@@ -209,4 +243,71 @@ describe('subscribe, status, unsubscribe', () => {
       expect((await stored()).results).toEqual([])
     },
   )
+})
+
+describe('POST /api/pwa/push/send-test', () => {
+  const LAPTOP = 'https://updates.push.services.mozilla.com/wpush/v2/laptop'
+  const realFetch = globalThis.fetch
+  let sentTo: string[] = []
+  let status = 201
+  const send = () => handlers['send-test.post']!({})
+
+  beforeEach(async () => {
+    const vapid = await generateVapidKeys()
+    config = { ...config, publicKey: vapid.publicKey, privateKey: vapid.privateKey }
+    sentTo = []
+    status = 201
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      sentTo.push(String(input))
+      return new Response(null, { status })
+    }) as typeof fetch
+  })
+  afterEach(() => {
+    globalThis.fetch = realFetch
+  })
+
+  it('sends one push to each of the caller’s browsers and to nobody else’s', async () => {
+    await handlers['subscribe.post']!({ body: await subscription(PHONE) })
+    await handlers['subscribe.post']!({ body: await subscription(LAPTOP) })
+    signedInAs = 'user-grace'
+    await handlers['subscribe.post']!({
+      body: await subscription('https://fcm.googleapis.com/fcm/send/grace'),
+    })
+    signedInAs = 'user-ada'
+    calls.length = 0
+
+    expect(await send()).toEqual({ sent: 2, removed: 0, failed: 0 })
+    expect(sentTo.sort()).toEqual([PHONE, LAPTOP].sort())
+    expect(calls).toEqual(['pwa-push', 'session', 'pwa-push-test:user-ada'])
+  })
+
+  it('reports zeros when the caller has no subscription, so the page can say to turn them on', async () => {
+    expect(await send()).toEqual({ sent: 0, removed: 0, failed: 0 })
+    expect(sentTo).toEqual([])
+  })
+
+  it('reports a push service that refused as failed', async () => {
+    await handlers['subscribe.post']!({ body: await subscription() })
+    status = 500
+    expect(await send()).toEqual({ sent: 0, removed: 0, failed: 1 })
+  })
+
+  it('needs a session before it charges the per-account budget or sends anything', async () => {
+    await handlers['subscribe.post']!({ body: await subscription() })
+    signedInAs = null
+    calls.length = 0
+    await expect(send()).rejects.toMatchObject({ statusCode: 401 })
+    expect(calls).toEqual(['pwa-push', 'session'])
+    expect(sentTo).toEqual([])
+  })
+
+  it(`allows ${PUSH_TEST_LIMIT.limit} an hour per account, then 429, and leaves other accounts alone`, async () => {
+    await handlers['subscribe.post']!({ body: await subscription() })
+    for (let i = 0; i < PUSH_TEST_LIMIT.limit; i++) await send()
+    await expect(send()).rejects.toMatchObject({ statusCode: 429 })
+    expect(sentTo).toHaveLength(PUSH_TEST_LIMIT.limit)
+
+    signedInAs = 'user-grace'
+    expect(await send()).toEqual({ sent: 0, removed: 0, failed: 0 })
+  })
 })
