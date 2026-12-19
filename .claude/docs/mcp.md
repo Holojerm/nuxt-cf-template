@@ -193,9 +193,19 @@ so the script never removes one a fork set by hand.
 The build has no watch paths on purpose: a worker left behind an app deploy reads a schema that
 has moved, and a rebuild that changes nothing costs seconds.
 
+## The feedback tool
+
+`send_feedback` lets the person, or the assistant working for them, tell the developer what broke or what is missing. It is the worker's one write: a row in the app's `feedback` table (`recordMcpFeedback()` in `mcp/src/feedback.ts`), so it shows up wherever feedback already does: `/admin/feedback`, the `feedback-triage` routine, and the fleet dashboard through `GET /api/fleet/feedback`. No schema change and nothing new for fleet to poll.
+
+- `path` marks the row: `mcp:user` for the person's words, `mcp:agent` for the assistant's own observation, then `/<tool>` when it is about one tool. Web rows start with `/`.
+- Ten rows an hour per account, counted over MCP rows only.
+- The message is untrusted input like any other feedback, and an assistant may have written it.
+- No PostHog event: the worker has no analytics client. The D1 row is the record.
+- The kinds and length bounds are written twice (the worker cannot import the layer); `test/mcp-feedback.test.ts` holds them together.
+
 ## Adding a tool
 
-1. Register it in `mcp/src/server.ts` with the full declaration above. Start the handler with `loadAuthorizedUser(env)`, as the two shipped tools do.
+1. Register it in `mcp/src/server.ts` with the full declaration above. Start the handler with `loadAuthorizedUser(env)`, as the shipped tools do.
 2. Add a positive test case for it to `mcp/listing.json`.
 3. `bun run mcp:check`, then `bun run mcp:typecheck` (needs `bun install` inside `mcp/`).
 4. Deploy. Claude's directory picks the tool up from the live server and ChatGPT's on its daily rescan. The registry entry lists no tools, so it needs no new version for this.

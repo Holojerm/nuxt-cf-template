@@ -7,12 +7,13 @@
   },
   "tagline": "Your account in any AI client",
   "summary": "Account and subscription status for any MCP client.",
-  "description": "Connect an AI client to your account. The server reports which account the connection acts as and whether its subscription is active, so an assistant can check access before it starts paid work. Every tool is read-only, and a connection stops working the moment the account is deleted or signs out everywhere.",
+  "description": "Connect an AI client to your account. The server reports which account the connection acts as and whether its subscription is active, so an assistant can check access before it starts paid work. You can also send feedback to the developer, in your own words or your assistant’s. That is the only thing the server writes, and a connection stops working the moment the account is deleted or signs out everywhere.",
   "categories": ["Productivity"],
   "keywords": ["my-app", "account", "subscription"],
   "useCases": [
     "Check which account an AI client is connected as",
-    "Confirm a subscription is active before starting paid work"
+    "Confirm a subscription is active before starting paid work",
+    "Tell the developer what is broken or missing"
   ],
   "prerequisites": "An account. Add the server address in your AI client, sign in when it opens the app, and approve the connection.",
   "commerce": "",
@@ -36,6 +37,12 @@
         "prompt": "Is my subscription active?",
         "tools": ["subscription_status"],
         "expected": "States whether the subscription is active and when the current period ends."
+      },
+      {
+        "description": "Send feedback to the developer",
+        "prompt": "Tell the developer the subscription tool should show my plan name.",
+        "tools": ["send_feedback"],
+        "expected": "Confirms the feedback was sent and gives a reference id."
       }
     ],
     "negative": [
