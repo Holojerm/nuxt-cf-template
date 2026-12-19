@@ -7,6 +7,14 @@ import { z } from 'zod'
 import fleet from '../../fleet.json'
 import pkg from '../package.json'
 import type { AuthProps, Env } from './env'
+import {
+  MCP_FEEDBACK_AUTHORS,
+  MCP_FEEDBACK_KINDS,
+  MCP_FEEDBACK_MESSAGE_MAX,
+  MCP_FEEDBACK_MESSAGE_MIN,
+  MCP_FEEDBACK_TOOL_PATTERN,
+  recordMcpFeedback,
+} from './feedback'
 
 const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] })
 
@@ -215,6 +223,53 @@ export function createServer(env: Env): McpServer {
         ? new Date(entitlement.current_period_end * 1000).toISOString()
         : 'unknown'
       return text(`Subscription "${productKey}" is ${entitlement.status} (period ends ${until}).`)
+    },
+  )
+
+  // The one tool that writes. The row goes into the app's feedback queue, where
+  // the admin page, the triage routine and the fleet dashboard already read it
+  // (see feedback.ts). A fork without the feedback layer removes this call.
+  server.registerTool(
+    'send_feedback',
+    {
+      title: 'Send feedback',
+      description:
+        'Send feedback about this app or its tools to the developer: a bug, an idea, praise or ' +
+        'something confusing. Takes the user’s own words or the assistant’s observations from ' +
+        'using these tools, and returns a reference id.',
+      inputSchema: {
+        message: z
+          .string()
+          .trim()
+          .min(MCP_FEEDBACK_MESSAGE_MIN)
+          .max(MCP_FEEDBACK_MESSAGE_MAX)
+          .describe('What happened or what would be better, in plain words, without secrets'),
+        kind: z.enum(MCP_FEEDBACK_KINDS).default('idea'),
+        author: z
+          .enum(MCP_FEEDBACK_AUTHORS)
+          .describe('user for the person’s own words, agent for the assistant’s own observation'),
+        tool: z
+          .string()
+          .regex(MCP_FEEDBACK_TOOL_PATTERN)
+          .optional()
+          .describe('The tool this is about, when it is about one'),
+      },
+      annotations: {
+        title: 'Send feedback',
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+    },
+    async (input) => {
+      const user = await loadAuthorizedUser(env)
+      if (!user) return text(REFUSED)
+      const result = await recordMcpFeedback(env.DB, user.id, input)
+      if (result.ok) return text(`Sent to the developer. Reference: ${result.id}`)
+      if (result.reason === 'rate_limited') {
+        return text('That is a lot of feedback for one hour. Try again later.')
+      }
+      return text('This app does not take feedback through this connection.')
     },
   )
 
