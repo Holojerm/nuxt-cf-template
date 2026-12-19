@@ -23,7 +23,9 @@ itself a fork). Three pieces, all shipped here so a fork gets them by syncing:
   the same bearer: the one fleet route that returns rows (message, kind, page,
   sender name or address; never the IP hash or user agent), so the
   owner reads feedback in fleet without signing in to the app. Read-only;
-  triage and replies stay in the app. Holding the fleet token therefore reads
+  triage and replies stay in the app. Feedback sent through the MCP worker's
+  `send_feedback` tool is in the same queue, with a `path` of `mcp:user` or
+  `mcp:agent`. Holding the fleet token therefore reads
   feedback text, so rotate it like a credential. All three are allowlisted in `server/middleware/auth.ts` because
   the session guard must not 401 them first. Never edit `collectFleetCounters()` to add a fork-specific counter, and don't add a second endpoint:
   register a contributor from a Nitro plugin (the app's, or a fork-owned layer's) in

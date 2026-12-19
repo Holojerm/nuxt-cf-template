@@ -39,7 +39,8 @@ export const feedback = sqliteTable(
     rating: integer('rating'),
     // Reply-to address, only collected from signed-out submitters.
     email: text('email'),
-    // Route the user was on when they submitted.
+    // Route the user was on when they submitted. Feedback sent through the MCP
+    // worker has no route: `mcp:user` or `mcp:agent`, then `/<tool>`.
     path: text('path'),
     posthogDistinctId: text('posthog_distinct_id'),
     ipHash: text('ip_hash'),
