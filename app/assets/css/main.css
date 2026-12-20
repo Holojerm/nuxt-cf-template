@@ -139,10 +139,15 @@
  * declarations here also guarantee @nuxt/fonts detects all three families. */
 
 @layer base {
-  /* The header is sticky, so an in-page jump (skip link, blog heading anchor)
-   * would otherwise land its target underneath it. */
-  html {
-    scroll-padding-top: var(--ui-header-height);
+  /* DESIGN.md › Keyboard and focus: the header is sticky, so an in-page jump
+   * (skip link, heading anchor) or Shift+Tab up the page would otherwise stop
+   * underneath it. A margin on the targets and not scroll-padding on the root,
+   * which also covers the header's own buttons: closing a menu puts focus back
+   * on one, and the browser would scroll the page up to bring it "into view".
+   * The extra 0.5rem leaves room for the focus ring. */
+  main,
+  :is(main, footer) :is([id], [tabindex], a, button, input, textarea, select, summary) {
+    scroll-margin-top: calc(var(--ui-header-height) + 0.5rem);
   }
 
   /* DESIGN.md › Viewport and touch › Overscroll: no rubber-band bounce past
