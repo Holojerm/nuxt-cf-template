@@ -42,7 +42,8 @@ async function expectMenusToHoldScroll(page: Page, expectedMenus: number) {
     await expect(trigger).toHaveAttribute('aria-expanded', 'false')
     // Focus coming back is what used to scroll the page, so wait for it.
     await expect(trigger).toBeFocused()
-    expect(await scrollY(page), `after closing ${await trigger.innerHTML()}`).toBe(SCROLLED_TO)
+    const popup = await trigger.getAttribute('aria-haspopup')
+    expect(await scrollY(page), `scroll after closing the header ${popup}`).toBe(SCROLLED_TO)
   }
 }
 
