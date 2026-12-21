@@ -70,6 +70,9 @@ beforeEach(async () => {
     .onConflictDoNothing()
 })
 
+// Every order of five events is 120 replays: under 1s here, over the 5s default on a busy CI runner.
+const ALL_ORDERS_TIMEOUT = 30_000
+
 describe('case 1: the card declines at renewal', () => {
   const f = FAILED_RENEWAL
 
@@ -111,18 +114,22 @@ describe('case 1: the card declines at renewal', () => {
     expect(final?.firstTransactionId).toBe(f.firstInvoice)
   })
 
-  it('ends canceled, with the first invoice recorded, in every delivery order', async () => {
-    const events = [f.created, f.paid, f.renewed, f.declined, f.canceled]
-    for (const order of permutations(events)) {
-      await reset()
-      for (const event of order) await deliver(event)
-      const label = order.map((e) => e.id).join(' → ')
-      const final = await row(f.subscriptionId)
-      expect(final?.status, label).toBe('canceled')
-      expect(final?.firstTransactionId, label).toBe(f.firstInvoice)
-      expect(await findActiveEntitlement(db, CLOCK_USER), label).toBeNull()
-    }
-  })
+  it(
+    'ends canceled, with the first invoice recorded, in every delivery order',
+    async () => {
+      const events = [f.created, f.paid, f.renewed, f.declined, f.canceled]
+      for (const order of permutations(events)) {
+        await reset()
+        for (const event of order) await deliver(event)
+        const label = order.map((e) => e.id).join(' → ')
+        const final = await row(f.subscriptionId)
+        expect(final?.status, label).toBe('canceled')
+        expect(final?.firstTransactionId, label).toBe(f.firstInvoice)
+        expect(await findActiveEntitlement(db, CLOCK_USER), label).toBeNull()
+      }
+    },
+    ALL_ORDERS_TIMEOUT,
+  )
 
   it('sends the access-ended email even when the decline was never delivered', async () => {
     await deliver(f.paid)
@@ -175,16 +182,20 @@ describe('case 2: customer.subscription.created arrives after other events', () 
     expect(final?.currentPeriodEnd?.getTime()).toBe(PERIOD_2.end * 1000)
   })
 
-  it('ends active on the renewed period, with the first invoice recorded, in every delivery order', async () => {
-    const f = PAID_RENEWAL
-    for (const order of permutations([f.created, f.paid, f.renewed])) {
-      await reset()
-      for (const event of order) await deliver(event)
-      const label = order.map((e) => e.id).join(' → ')
-      const final = await row(f.subscriptionId)
-      expect(final?.status, label).toBe('active')
-      expect(final?.currentPeriodEnd?.getTime(), label).toBe(PERIOD_2.end * 1000)
-      expect(final?.firstTransactionId, label).toBe(f.firstInvoice)
-    }
-  })
+  it(
+    'ends active on the renewed period, with the first invoice recorded, in every delivery order',
+    async () => {
+      const f = PAID_RENEWAL
+      for (const order of permutations([f.created, f.paid, f.renewed])) {
+        await reset()
+        for (const event of order) await deliver(event)
+        const label = order.map((e) => e.id).join(' → ')
+        const final = await row(f.subscriptionId)
+        expect(final?.status, label).toBe('active')
+        expect(final?.currentPeriodEnd?.getTime(), label).toBe(PERIOD_2.end * 1000)
+        expect(final?.firstTransactionId, label).toBe(f.firstInvoice)
+      }
+    },
+    ALL_ORDERS_TIMEOUT,
+  )
 })
