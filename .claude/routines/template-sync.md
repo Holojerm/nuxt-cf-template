@@ -20,7 +20,13 @@ is a draft the owner readies.
 ## Instructions
 
 1. Read `fleet.json` › `template`. If it has no `repo`, this checkout is the template itself:
-   journal `- no action needed (this is the template)` and stop.
+   there is nothing to sync, only bun to bump. Check its version as
+   `.claude/commands/sync-forks.md` › Bun says. If it is current, journal a no-op and stop. If a
+   PR from `chore/bump-bun` is already open, journal its link and stop. Otherwise bump it on
+   `chore/bump-bun` off the fetched default branch and go to step 5, with these differences: the
+   PR body gives the old and new version and any lockfile rewritten, there is no `template-sync`
+   label, and step 7's file check does not apply (the diff may hold only `package.json` and
+   `bun.lock` files). Then step 8.
 2. `git fetch origin`, then clone or fetch the template (`https://github.com/<template.repo>`,
    public) and read its default branch head. Count the template commits since
    `template.syncedSha`, and check bun's version as `.claude/commands/sync-forks.md` › Bun says.
@@ -92,4 +98,4 @@ is a draft the owner readies.
 
 - Never merge directly, never use `--admin`, and never enable GitHub auto-merge. A ready PR
   is the only way this routine ships: the queue merges it.
-- One PR per run, on `chore/template-sync` only.
+- One PR per run, on `chore/template-sync` only (`chore/bump-bun` in the template).
