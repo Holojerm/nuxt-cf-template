@@ -54,7 +54,8 @@ carry on, and the journal entry says how it failed.
 5. **No spending, no account changes, no deletions.** Don't purchase anything, change repo or
    account settings, delete branches/issues/emails, or modify CI configuration. A template
    sync is the one exception: a file that ends byte-identical to the template commit it syncs
-   to was reviewed when the owner merged it there (`template-sync.md` step 7).
+   to was reviewed when the owner merged it there (`template-sync.md` step 7). Its bun
+   bump in `package.json` is allowed too.
 6. **Stay in scope.** Do only what your own definition file instructs. If you notice unrelated
    problems, file a GitHub issue instead of fixing them. An idea for growing the product is
    never dropped for being out of scope: file it (**Growth ideas**, below). Anything you leave

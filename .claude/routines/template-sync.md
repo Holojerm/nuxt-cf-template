@@ -12,7 +12,8 @@ enabled: false
 
 Every fork drifts behind `nuxt-cf-template`. The fleet dashboard reports it as
 `template_behind`, but nothing catches it up, and the longer a sync waits, the harder it is.
-Once a week, in a fork, open the sync PR the owner would otherwise have to remember. With a
+Once a week, in a fork, open the sync PR the owner would otherwise have to remember. The same PR
+keeps bun current, so a week with no template commits can still have one. With a
 tier-2 grant the PR merges itself through the merge queue once its checks pass. Without one it
 is a draft the owner readies.
 
@@ -22,7 +23,10 @@ is a draft the owner readies.
    journal `- no action needed (this is the template)` and stop.
 2. `git fetch origin`, then clone or fetch the template (`https://github.com/<template.repo>`,
    public) and read its default branch head. Count the template commits since
-   `template.syncedSha`. If that count is 0, journal a no-op and stop.
+   `template.syncedSha`, and check bun's version as `.claude/commands/sync-forks.md` › Bun says.
+   If the count is 0 and bun is current, journal a no-op and stop. If the count is 0 and bun is
+   behind, the PR is the bun bump alone: skip the sync parts of step 4 and leave `syncedSha` as
+   it is.
 3. If a PR from `chore/template-sync` is already open, check its base. If it is behind the
    default branch, rebase it and re-run `bun run ci`. Then comment the new template commits it
    does not include yet, and stop. One sync PR at a time.
@@ -35,7 +39,8 @@ is a draft the owner readies.
    - port into `template.customized` paths by hand, or say why not;
    - a fork's own routine definitions name a model tier (`model: opus`, `sonnet` or `haiku`),
      not an ID, like the template's: convert any that pin one, or `bun run routines:check` fails;
-   - set `template.syncedSha` to the template commit you actually synced to.
+   - set `template.syncedSha` to the template commit you actually synced to;
+   - bump bun in the same PR, as its Bun section says.
 5. `bun install --frozen-lockfile && bun run ci` must pass. Open the PR with the sections
    `sync-forks.md` asks for: what was broken and what it cost, what came over, what was
    deliberately left out and why, and how it was verified. Label it `template-sync`.
