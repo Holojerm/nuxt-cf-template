@@ -81,6 +81,27 @@ merge leaves: an empty `layers/<name>/` registers as a Nuxt layer.
 - Run `bun run design:check`: NuxtUI v4 doesn't define shadcn names like `border-border`, so they
   compile to nothing. Fix `AGENTS.md` too if it recommends them, or they grow back.
 
+## Bun
+
+`package.json` › `packageManager` sets bun's version for CI, Workers Builds and `deploy.yml`. Every
+sync moves it to the newest 1.x release that is at least 14 days old, whether or not the template
+has moved. This prints that version:
+
+```bash
+curl -s https://registry.npmjs.org/bun | jq -r '[.time | to_entries[]
+  | select(.key | test("^1\\.\\d+\\.\\d+$"))
+  | select((.value | sub("\\.\\d+Z$"; "Z") | fromdateiso8601) < now - 14 * 86400) | .key]
+  | sort_by(split(".") | map(tonumber)) | last'
+```
+
+- Never lower it. If the fork, the template and this command disagree, the highest wins.
+- After changing it, run `bunx bun@<version> install --frozen-lockfile` at the root and in each
+  directory with its own `bun.lock`. If one fails, run it again without `--frozen-lockfile` and
+  commit the lockfile: bun versions can disagree about a lockfile the other wrote.
+- A workflow that hard-codes `bun-version:` should read `bun-version-file: package.json`. In a
+  routine, report one instead of editing it.
+- Bun 2 is the owner's decision.
+
 ## Verify and ship
 
 `bun run ci` is the floor. For runtime changes, boot the app (or `wrangler dev` on `.output`, with
