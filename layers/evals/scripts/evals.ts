@@ -315,7 +315,7 @@ async function main(): Promise<void> {
         if (problem) return null
         try {
           const entries = entriesOf(output, server, sent)
-          const move = await askCustomer(customer!, entries, sent.length, role('customer'))
+          const move = await askCustomer(customer!, entries, role('customer'))
           if ('stop' in move) {
             result.customer = { messages: sent.length, stopped: move.stop, reason: move.reason }
             return null

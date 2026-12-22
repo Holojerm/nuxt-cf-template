@@ -83,9 +83,10 @@ A case is one message unless it has a `customer`. Then Haiku 5.5 plays a person 
 ```
 
 - `patience` is the most messages they send, `prompt` included. They stop when the goal is met or patience runs out, and the report says which, with their reason. Neither one passes or fails a run: `expect` does.
-- A fact in plain words is told in the customer's own words, and only when asked. A `say` is sent word for word. Use `say` wherever the exact text matters, such as a weak, a middling and a strong answer to the same question: a model asked to play a weak candidate improves the answer.
+- A fact in plain words is told in the customer's own words, and only when asked. A `say` is sent word for word, at most once. Use `say` wherever the exact text matters, such as a weak, a middling and a strong answer to the same question: a model asked to play a weak candidate improves the answer.
 - The customer gets the persona and the chat. It never gets the tools, their results or `expect`, so do not write what the assistant should do into the `goal`. Write what the person wants.
 - An unusable reply from the customer is an error, not a fail.
+- What it costs: the template's own case takes 2 messages and about 15,000 tokens a run, $0.015 at list prices with the customer and the judge included. A 3-message chat took about 26,000 tokens, $0.03.
 
 ## The judge
 
@@ -119,7 +120,7 @@ Code decides everything it can. For the rest, `expect.judge` holds questions for
 
 `evals.ts judge` asks it about the made-up conversations in `layers/evals/known.json`, whose answers are known, and reports how often it was right. They include a clearly good one, a clearly bad one, two that look good but are wrong, and two with instructions aimed at the judge. Run it after changing `layers/evals/scripts/lib/judge.ts`, `layers/evals/scripts/lib/lines.ts` or the judge's model. Before trusting a new question, put it in a file of the same shape with conversations you have marked yourself, and pass `--file`.
 
-RESULTS
+2026-12-22, Opus 5.6: right 40 of 40 (8 questions, 5 times each, no errors), 94,000 tokens, $0.32 at list prices.
 
 ## Credentials
 

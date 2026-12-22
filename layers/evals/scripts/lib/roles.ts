@@ -61,18 +61,17 @@ async function askFor(
 export async function askCustomer(
   customer: Customer,
   entries: Entry[],
-  sent: number,
   opts: RoleOptions,
 ): Promise<Move> {
   const value = await askFor(
     'The customer',
     {
       ...{ model: CUSTOMER_MODEL, schema: MoveSchema },
-      ...{ system: customerSystem(customer), prompt: customerPrompt(entries) },
+      ...{ system: customerSystem(customer, entries), prompt: customerPrompt(entries) },
     },
     opts,
   )
-  return nextMove(customer, sent, value)
+  return nextMove(customer, entries, value)
 }
 
 export async function askJudge(

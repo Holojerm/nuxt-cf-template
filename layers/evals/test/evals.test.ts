@@ -462,27 +462,46 @@ describe('the simulated customer', () => {
   const move = (extra: object = {}) => ({
     ...{ reason: 'r', goalMet: false, exactAnswer: 0, message: 'About receipts', ...extra },
   })
+  const after = (...sent: string[]): Entry[] =>
+    sent.flatMap((text) => [
+      { from: 'person', text },
+      { from: 'assistant', text: 'ok' },
+    ])
 
   it('sees the chat, and no tool, result or expectation', () => {
-    const seen = `${customerSystem(customer)}\n${customerPrompt(conversation)}`
+    const seen = `${customerSystem(customer, conversation)}\n${customerPrompt(conversation)}`
     expect(seen).toContain('Saved it.')
     expect(seen).toContain('It is about receipts')
     expect(seen).not.toMatch(/hidden|Tool call|Tool result/)
   })
 
   it('sends its next message, or the exact text a case scripted', () => {
-    expect(nextMove(customer, 1, move())).toEqual({ message: 'About receipts' })
-    expect(nextMove(customer, 1, move({ exactAnswer: 1, message: '' }))).toEqual({
+    expect(nextMove(customer, after('a'), move())).toEqual({ message: 'About receipts' })
+    expect(nextMove(customer, after('a'), move({ exactAnswer: 1, message: '' }))).toEqual({
       message: 'Yes, exactly that.',
     })
   })
 
+  it('cannot send an exact text twice', () => {
+    const sent = after('Yes, exactly that.')
+    expect(customerSystem(customer, after('a'))).toContain('Yes, exactly that.')
+    expect(customerSystem(customer, sent)).not.toContain('Yes, exactly that.')
+    expect(() => nextMove(customer, sent, move({ exactAnswer: 1 }))).toThrow(/not one/)
+  })
+
   it('stops when its goal is met, or after its last message, and says which', () => {
-    expect(nextMove(customer, 2, move({ goalMet: true }))).toMatchObject({ stop: 'goal met' })
-    expect(nextMove(customer, 2, move())).toHaveProperty('message')
-    expect(nextMove(customer, 3, move())).toEqual({ stop: 'patience ran out', reason: 'r' })
+    expect(nextMove(customer, after('a', 'b'), move({ goalMet: true }))).toMatchObject({
+      stop: 'goal met',
+    })
+    expect(nextMove(customer, after('a', 'b'), move())).toHaveProperty('message')
+    expect(nextMove(customer, after('a', 'b', 'c'), move())).toEqual({
+      stop: 'patience ran out',
+      reason: 'r',
+    })
     // The last reply may still be the one that did it.
-    expect(nextMove(customer, 3, move({ goalMet: true }))).toMatchObject({ stop: 'goal met' })
+    expect(nextMove(customer, after('a', 'b', 'c'), move({ goalMet: true }))).toMatchObject({
+      stop: 'goal met',
+    })
   })
 
   it.each([
@@ -491,7 +510,7 @@ describe('the simulated customer', () => {
     ['an empty message', move({ message: ' ' })],
     ['an exact answer that does not exist', move({ exactAnswer: 2 })],
   ])('is an error when it gives %s', (_, value) => {
-    expect(() => nextMove(customer, 1, value)).toThrow(/customer/)
+    expect(() => nextMove(customer, after('a'), value)).toThrow(/customer/)
   })
 })
 

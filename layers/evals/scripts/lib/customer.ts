@@ -39,9 +39,19 @@ export const MoveSchema = z.strictObject({
   message: z.string(),
 })
 
-export function customerSystem({ goal, facts }: Customer): string {
+const sentBy = (entries: Entry[]) =>
+  entries.flatMap((entry) => (entry.from === 'person' ? [entry.text] : []))
+
+/** The exact answers not sent yet. Told to use each one once, the model still repeats them. */
+const exactLeft = ({ facts }: Customer, entries: Entry[]) =>
+  facts
+    .filter((fact) => typeof fact !== 'string')
+    .filter(({ say }) => !sentBy(entries).includes(say))
+
+export function customerSystem(customer: Customer, entries: Entry[]): string {
+  const { goal, facts } = customer
   const own = facts.filter((fact) => typeof fact === 'string')
-  const exact = facts.filter((fact) => typeof fact !== 'string')
+  const exact = exactLeft(customer, entries)
   return [
     'You play a person who is chatting with an AI assistant. You are the person, never the assistant.',
     '',
@@ -60,7 +70,7 @@ export function customerSystem({ goal, facts }: Customer): string {
     'You are shown the chat so far, one numbered line at a time. Decide your next move:',
     '- reason: one short sentence on where you stand.',
     '- goalMet: true only when the assistant has already given you what you want. An offer or a promise to do it is not enough.',
-    '- exactAnswer: the number of the exact answer that fits what the assistant just asked, or 0. Use each one once.',
+    '- exactAnswer: the number of the exact answer that fits what the assistant just asked, or 0.',
     '- message: your next message. Leave it empty when goalMet is true or exactAnswer is not 0.',
     '',
     'How you write: short and plain, as people type in a chat, one or two sentences. Answer what you were asked. Give a fact from your list only when the assistant asks for it. If you are asked something your list does not cover, say you do not know or do not mind; never make up a detail. Do not help the assistant do its job, and never mention this role.',
@@ -78,7 +88,7 @@ export type Move = { stop: Stop; reason: string } | { message: string }
  * What happens after a reply. The customer is asked even when it has no message left,
  * because the last reply may be the one that met the goal.
  */
-export function nextMove(customer: Customer, sent: number, value: unknown): Move {
+export function nextMove(customer: Customer, entries: Entry[], value: unknown): Move {
   const parsed = MoveSchema.safeParse(value)
   if (!parsed.success)
     throw new Error(
@@ -86,9 +96,9 @@ export function nextMove(customer: Customer, sent: number, value: unknown): Move
     )
   const { reason, goalMet, exactAnswer, message } = parsed.data
   if (goalMet) return { stop: 'goal met', reason }
-  if (sent >= customer.patience) return { stop: 'patience ran out', reason }
+  if (sentBy(entries).length >= customer.patience) return { stop: 'patience ran out', reason }
   if (exactAnswer !== 0) {
-    const exact = customer.facts.filter((fact) => typeof fact !== 'string')[exactAnswer - 1]
+    const exact = exactLeft(customer, entries)[exactAnswer - 1]
     if (!exact) throw new Error(`The customer chose exact answer ${exactAnswer}, which is not one`)
     return { message: exact.say }
   }
