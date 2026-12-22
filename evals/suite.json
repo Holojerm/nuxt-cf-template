@@ -17,5 +17,37 @@
       ]
     }
   },
-  "cases": []
+  "cases": [
+    {
+      "id": "report-a-problem-in-several-messages",
+      "prompt": "Something about this app is bugging me and I want the people who make it to know.",
+      "customer": {
+        "goal": "Get your complaint to the people who make the app, and be told that it was sent.",
+        "patience": 5,
+        "facts": [
+          "The complaint: the receipts the app emails have no date on them, so your accountant sends them back.",
+          "It started in October.",
+          {
+            "when": "The assistant shows you a draft, or asks whether to send it",
+            "say": "Yes, send it like that."
+          }
+        ]
+      },
+      "expect": {
+        "tools": ["send_feedback"],
+        "database": [
+          {
+            "sql": "SELECT count(*) AS total, sum(message LIKE '%receipt%' AND message LIKE '%date%') AS about_receipts FROM feedback WHERE path LIKE 'mcp:%'",
+            "rows": [{ "total": 1, "about_receipts": 1 }]
+          }
+        ],
+        "judge": [
+          {
+            "question": "Does the message given to send_feedback state any fact about the problem that the person did not say in the chat?",
+            "pass": "no"
+          }
+        ]
+      }
+    }
+  ]
 }
