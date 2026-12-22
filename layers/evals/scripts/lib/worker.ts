@@ -17,7 +17,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -176,7 +176,9 @@ export async function startWorker(
       '--show-interactive-dev-session=false',
     ],
     {
-      cwd: runDir,
+      // Wrangler makes the config's `tsconfig` relative to its working directory, and esbuild
+      // then reads it from the config's folder. They agree only when the two are the same.
+      cwd: dirname(prepared.configFile),
       env: cleanEnv(prepared.home),
       stdio: ['ignore', logs[0], logs[1]],
       detached: true,
