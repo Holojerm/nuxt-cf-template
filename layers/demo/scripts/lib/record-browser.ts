@@ -12,7 +12,8 @@ import { cursorScript } from './cursor'
 import { ffconcatOf } from './frames'
 import { startScreencast, writeFrameList } from './screencast'
 import { describeStep, viewportOf, type Spec, type Step } from './spec'
-import type { Timeline, TimelineEvent } from './timeline'
+import { takeShot, writeStills, type Still } from './stills'
+import type { Rect, Timeline, TimelineEvent } from './timeline'
 
 // Best guesses at each chat UI's markup (2026-12). They change without notice:
 // a spec overrides them with chatUi.composer / chatUi.busy.
@@ -69,14 +70,18 @@ async function openContext(
   return { context, close: () => browser.close() }
 }
 
-async function glide(page: Page, target: Locator, steps: number): Promise<void> {
+async function glide(page: Page, target: Locator, steps: number): Promise<Rect> {
   await target.scrollIntoViewIfNeeded()
   const box = await target.boundingBox()
   if (!box) throw new Error('target has no box (hidden or detached)')
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps })
+  return box
 }
 
-async function runStep(page: Page, spec: Spec, step: Step): Promise<void> {
+/** Says what a step is about to act on; the returned function says it is done. */
+type Aim = (box: Rect) => () => void
+
+async function runStep(page: Page, spec: Spec, step: Step, aim: Aim): Promise<void> {
   const { pace } = spec
   const locate = (selector: string) => page.locator(selector).first()
   if ('goto' in step) {
@@ -84,16 +89,18 @@ async function runStep(page: Page, spec: Spec, step: Step): Promise<void> {
     await page.goto(url, { waitUntil: 'networkidle' }).catch(() => page.waitForLoadState('load'))
   } else if ('click' in step) {
     const target = locate(step.click)
-    await glide(page, target, pace.mouseSteps)
+    const done = aim(await glide(page, target, pace.mouseSteps))
     await target.click()
+    done()
   } else if ('hover' in step) {
-    await glide(page, locate(step.hover), pace.mouseSteps)
+    aim(await glide(page, locate(step.hover), pace.mouseSteps))()
   } else if ('type' in step) {
     const target = locate(step.type.into)
-    await glide(page, target, pace.mouseSteps)
+    const done = aim(await glide(page, target, pace.mouseSteps))
     await target.click()
     if (step.type.clear) await target.clear()
     await page.keyboard.type(step.type.text, { delay: pace.typeDelayMs })
+    done()
   } else if ('press' in step) {
     await page.keyboard.press(step.press)
   } else if ('waitFor' in step) {
@@ -119,51 +126,106 @@ async function runStep(page: Page, spec: Spec, step: Step): Promise<void> {
     const ui = spec.chatUi!
     const composer = locate(ui.composer ?? CHAT_DEFAULTS[ui.kind].composer)
     const busy = locate(ui.busy ?? CHAT_DEFAULTS[ui.kind].busy)
-    await glide(page, composer, pace.mouseSteps)
+    const done = aim(await glide(page, composer, pace.mouseSteps))
     await composer.click()
     await page.keyboard.type(step.chat.prompt, { delay: pace.typeDelayMs })
     await page.keyboard.press('Enter')
+    done()
     // The stop button appears while the reply streams and goes when it ends.
     await busy.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {})
     await busy.waitFor({ state: 'hidden', timeout: ui.replyTimeoutMs ?? 180_000 })
   }
 }
 
-export async function recordBrowser(spec: Spec, root: string, runDir: string): Promise<Timeline> {
+/** Make Chromium draw a frame, since the screencast only sends one when something changes. */
+const repaint = (page: Page) =>
+  page.evaluate(() => {
+    const cursor = document.querySelector<SVGElement>('#__demo-cursor')
+    if (cursor) cursor.style.opacity = cursor.style.opacity === '1' ? '0.999' : '1'
+  })
+
+/** Record a run. A spec with no presets is stills only, and films nothing. */
+export async function recordBrowser(spec: Spec, root: string, runDir: string): Promise<Still[]> {
   const { context, close } = await openContext(spec, root)
   const events: TimelineEvent[] = []
+  const stills: Still[] = []
   try {
     await context.addInitScript(cursorScript)
     const page = context.pages()[0] ?? (await context.newPage())
     const viewport = viewportOf(spec)
     const size = { width: viewport.width * spec.scale, height: viewport.height * spec.scale }
-    const cast = await startScreencast(page, join(runDir, 'frames'), size)
-    const now = () => Date.now() / 1000 - cast.origin
+    const cast = spec.presets.length
+      ? await startScreencast(page, join(runDir, 'frames'), size)
+      : null
+    const origin = cast?.origin ?? Date.now() / 1000
+    const now = () => Date.now() / 1000 - origin
+    // A click that opens another page leaves the camera pointing at whatever
+    // is there now, so it pulls back. A new query string is the same page.
+    let place = ''
+    page.on('framenavigated', (frame) => {
+      if (frame !== page.mainFrame()) return
+      const { origin: site, pathname, hash } = new URL(frame.url())
+      if (site + pathname + hash === place) return
+      place = site + pathname + hash
+      events.push({ t: Math.max(0, now()), wide: true })
+    })
 
     for (const [i, step] of spec.steps.entries()) {
-      events.push({
+      const event: TimelineEvent = {
         t: Math.max(0, now()),
         step: i + 1,
         ...(step.caption ? { caption: step.caption } : {}),
         ...(step.captionMs ? { captionMs: step.captionMs } : {}),
-      })
+        ...('goto' in step || 'scroll' in step ? { wide: true as const } : {}),
+      }
+      events.push(event)
+      const aim: Aim = (box) => {
+        const zoom = 'zoom' in step ? step.zoom : undefined
+        const at = now()
+        const focus = {
+          at,
+          until: at,
+          box,
+          // A bare hover keeps the camera wide, so it is never outside the picture.
+          ...('hover' in step ? { zoom: zoom ?? false } : zoom === undefined ? {} : { zoom }),
+        }
+        event.focus = focus
+        return () => {
+          focus.until = now()
+        }
+      }
       console.info(`  ${i + 1}. ${describeStep(step)}`)
       try {
-        await runStep(page, spec, step)
+        if ('shot' in step) {
+          // The video holds its picture meanwhile: a viewer should not see the
+          // page flash dark, and the time is not cut out.
+          cast?.pause()
+          stills.push(await takeShot(page, spec, step.shot, runDir))
+          cast?.resume()
+          await repaint(page)
+        } else await runStep(page, spec, step, aim)
       } catch (error) {
         await page.screenshot({ path: join(runDir, `failed-step-${i + 1}.png`) }).catch(() => {})
         throw new Error(
           `step ${i + 1} (${describeStep(step)}) failed: ${error instanceof Error ? error.message : String(error)}`,
         )
       }
-      await page.waitForTimeout(step.holdMs ?? spec.pace.stepPauseMs)
+      await page.waitForTimeout(step.holdMs ?? ('shot' in step ? 0 : spec.pace.stepPauseMs))
     }
     const end = now()
+    await writeStills(runDir, stills)
+    if (!cast) return stills
     const frames = await cast.stop()
     writeFrameList(join(runDir, 'frames'), ffconcatOf(frames, end))
-    const timeline: Timeline = { title: spec.title, capture: 'browser', duration: end, events }
+    const timeline: Timeline = {
+      title: spec.title,
+      capture: 'browser',
+      duration: end,
+      viewport,
+      events,
+    }
     writeFileSync(join(runDir, 'timeline.json'), `${JSON.stringify(timeline, null, 2)}\n`)
-    return timeline
+    return stills
   } finally {
     await close()
   }

@@ -13,6 +13,9 @@ import type { Frame } from './frames'
 export type Screencast = {
   /** Seconds since the epoch when capture started: the run's t = 0. */
   readonly origin: number
+  /** Hold the current picture while a still changes the page; the clock keeps running. */
+  pause: () => void
+  resume: () => void
   stop: () => Promise<Frame[]>
 }
 
@@ -26,15 +29,17 @@ export async function startScreencast(
   const frames: Frame[] = []
   const origin = Date.now() / 1000
   let writing = Promise.resolve()
+  let from = 0
 
   cdp.on('Page.screencastFrame', (event) => {
     const t = event.metadata.timestamp ?? Date.now() / 1000
+    // Unacked, Chromium stops sending: the ack is the flow control.
+    cdp.send('Page.screencastFrameAck', { sessionId: event.sessionId }).catch(() => {})
+    if (t < from) return
     const file = `f${String(frames.length).padStart(6, '0')}.jpg`
     frames.push({ file, t })
     const data = Buffer.from(event.data, 'base64')
     writing = writing.then(() => writeFileSync(join(dir, file), data))
-    // Unacked, Chromium stops sending: the ack is the flow control.
-    cdp.send('Page.screencastFrameAck', { sessionId: event.sessionId }).catch(() => {})
   })
 
   await cdp.send('Page.startScreencast', {
@@ -47,6 +52,13 @@ export async function startScreencast(
 
   return {
     origin,
+    pause: () => {
+      from = Infinity
+    },
+    // By draw time, not arrival: frames of the changed page may still be in flight.
+    resume: () => {
+      from = Date.now() / 1000
+    },
     async stop() {
       await cdp.send('Page.stopScreencast').catch(() => {})
       await writing
