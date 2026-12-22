@@ -34,7 +34,14 @@ const CaptureStepSchema = z.union([
     })
     .strict(),
   // Something the film quotes, such as a total: read from the page, never typed in.
-  z.object({ read: z.object({ name, selector: z.string().min(1) }).strict() }).strict(),
+  // `match` keeps the part of the text a pattern finds.
+  z
+    .object({
+      read: z
+        .object({ name, selector: z.string().min(1), match: z.string().min(1).optional() })
+        .strict(),
+    })
+    .strict(),
   // For the capture only: hide a sticky header that would cover a piece.
   z.object({ css: z.string().min(1) }).strict(),
   StepSchema,

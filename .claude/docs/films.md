@@ -40,7 +40,7 @@ bun layers/demo/scripts/film.ts kit compare-plans       # the finished files; re
 | `post.md` | The post that goes with it |
 
 - **The storyboard is the only place with times and words.** `film.at('press')` in the scene, `at('press')` in the score and the reading-time check all read it, so moving a shot moves everything.
-- **Numbers are read, never typed.** A capture step `{ "read": { "name": "total", "selector": "…" } }` takes the text from the page, and `{total}` in a shot's words shows it.
+- **Numbers are read, never typed.** A capture step `{ "read": { "name": "total", "selector": "…" } }` takes the text from the page (`match` keeps part of it), and `{total}` in a shot's words shows it.
 - **Pieces are screenshots** at four device pixels to one, so the camera can go in close. `marks` save where a part of a piece is, to underline or press; `h3::text` hugs the words instead of the element.
 - **Brand comes with the capture:** the page's own color and font tokens under their own names (`var(--ui-primary)`, `var(--font-sans)`), and the mark from `Logo.vue`.
 - **Vertical is laid out again, never cropped.** Style it with `[data-format='vertical']` and place with `film.vertical`.

@@ -151,7 +151,10 @@ export async function captureFilm(film: Film, root: string, assets: string): Pro
           await tab.addStyleTag({ content: step.css })
         } else if ('read' in step) {
           const text = await tab.locator(step.read.selector).first().innerText()
-          capture.reads[step.read.name] = text.replace(/\s+/g, ' ').trim()
+          const all = text.replace(/\s+/g, ' ').trim()
+          const value = step.read.match ? all.match(new RegExp(step.read.match))?.[0] : all
+          if (!value) throw new Error(`"${step.read.match}" is not in "${all}"`)
+          capture.reads[step.read.name] = value
         } else if ('piece' in step) {
           const target = tab.locator(step.piece.selector).first()
           await target.scrollIntoViewIfNeeded()

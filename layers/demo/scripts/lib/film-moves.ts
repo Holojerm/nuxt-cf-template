@@ -85,16 +85,18 @@ export class FilmMoves {
     return this
   }
 
-  /** Something lands on the beat: it is moving before `t` and at rest just after it. */
+  /** Something lands on the beat: it is moving before `t` and at rest just after it. Unseen until then. */
   land(target: Target, from: { x?: number; y?: number; rotation?: number }, t: number): this {
     const to = Object.fromEntries(Object.keys(from).map((key) => [key, 0]))
+    this.timeline.fromTo(target, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.01 }, t - 0.12)
     this.timeline.fromTo(target, from, { ...to, duration: 0.42, ease: 'expo.out' }, t - 0.12)
     return this
   }
 
-  /** Something leaves, speeding up. */
+  /** Something leaves, speeding up, and is gone: the camera cannot find it again. */
   leave(target: Target, to: { x?: number; y?: number; rotation?: number }, t: number): this {
     this.timeline.to(target, { ...to, duration: 0.42, ease: 'power3.in' }, t - 0.3)
+    this.timeline.set(target, { autoAlpha: 0 }, t + 0.12)
     return this
   }
 
