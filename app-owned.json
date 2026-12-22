@@ -7,6 +7,7 @@
     "app/layouts/default.vue",
     "app/pages/design-system.vue",
     "app/pages/index.vue",
+    "media.json",
     "scripts/seed.ts",
     "server/db/schema.ts",
     "server/utils/lifecycle-app-steps.ts",
