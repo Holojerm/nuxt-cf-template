@@ -8,7 +8,6 @@ import { MEDIA_IMAGE_MAX_BYTES, MediaManifestSchema } from '../shared/utils/medi
 
 const u16 = (n: number) => [n >> 8, n & 0xff]
 const u32 = (n: number) => [...u16(n >>> 16), ...u16(n & 0xffff)]
-const le16 = (n: number) => u16(n).reverse()
 const le32 = (n: number) => u32(n).reverse()
 const chars = (s: string) => [...s].map((c) => c.charCodeAt(0))
 const bytes = (...parts: number[][]) => Uint8Array.from(parts.flat())
