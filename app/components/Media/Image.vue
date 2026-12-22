@@ -40,6 +40,8 @@ const variants = computed(() => {
   <NuxtImg
     v-for="variant in variants"
     :key="variant.src"
+    v-slot="{ src, imgAttrs }"
+    custom
     v-bind="$attrs"
     :src="variant.src"
     :alt="asset.alt"
@@ -50,5 +52,9 @@ const variants = computed(() => {
     :densities="sizes ? undefined : '1x'"
     :loading="eager ? 'eager' : 'lazy'"
     :class="variant.class"
-  />
+  >
+    <!-- `custom` only to drop the inline onerror NuxtImg renders on the server, which the CSP
+         blocks and reports on every page load. -->
+    <img v-bind="{ ...imgAttrs, onerror: undefined }" :src="src" />
+  </NuxtImg>
 </template>
