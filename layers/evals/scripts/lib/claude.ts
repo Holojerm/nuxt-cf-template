@@ -12,7 +12,15 @@ import { join } from 'node:path'
 import type { Readable } from 'node:stream'
 
 import type { Credential } from './credential'
-import { askArgs, claudeArgs, mcpConfig, userMessage, type Ask, type Session } from './session'
+import {
+  askArgs,
+  claudeArgs,
+  mcpConfig,
+  userMessage,
+  usesStdin,
+  type Ask,
+  type Session,
+} from './session'
 import { endsReply } from './transcript'
 
 const running = new Set<ChildProcess>()
@@ -130,7 +138,8 @@ export function runClaude(
     args: claudeArgs(session, configFile, next !== undefined),
     dir: runDir,
     ...{ credential, toolSearch: session.toolSearch, timeoutMs: session.timeoutMs },
-    ...(next ? { next, stdin: userMessage(session.prompt) } : {}),
+    ...(next ? { next } : {}),
+    ...(usesStdin(session, next !== undefined) ? { stdin: userMessage(session.prompt) } : {}),
   })
 }
 
