@@ -252,6 +252,7 @@ bun run crons:check   # Fail when [triggers] crons and nitro.scheduledTasks disa
 bun run routines:check # Fail when a routine pins a model ID instead of a tier, or .claude/routines/models.json is malformed
 bun run routines:models # Compare models.json with the newest model per tier (frontier-terminal's catalog); --write moves them
 bun run media:check   # Fail when public/media and media.json disagree, or a file lacks alt text, a source, or carries GPS data
+bun run media:generate # AI illustration or b-roll, where media.json allows it: prints the price; spends only with --confirm-usd
 bun run methods:check # Fail when a get/head/delete server route reads a request body (hangs on Workers)
 bun run mcp:check     # Fail when an MCP tool lacks a title or annotation hint, or mcp/listing.json contradicts the repo
 bun run forkless:check # Build forks without billing / referral / lifecycle email in a temp copy; the layer,

@@ -39,6 +39,7 @@
     "routines:check": "bun run scripts/check-routine-models.ts",
     "routines:models": "bun run scripts/routine-models.ts",
     "media:check": "bun run scripts/check-media.ts",
+    "media:generate": "bun run scripts/media-generate.ts",
     "methods:check": "bun run scripts/check-method-bodies.ts",
     "layers:pull": "bun run scripts/layers-pull.ts",
     "layers:check": "bun run scripts/check-layers.ts",
