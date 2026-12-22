@@ -79,7 +79,7 @@ export interface Reference {
 }
 
 // `layers` holds the app's Nuxt layers (each with its own app/server/shared/test).
-const SOURCE_DIRS = ['app', 'server', 'shared', 'scripts', 'test', 'emails', 'layers']
+const SOURCE_DIRS = ['app', 'modules', 'server', 'shared', 'scripts', 'test', 'emails', 'layers']
 const DOC_DIRS = ['.claude/docs', '.claude/commands', '.claude/routines']
 const DOC_FILES = ['AGENTS.md', 'TEARDOWN.md', 'DESIGN.md', 'README.md']
 const CORPUS_EXTRA = [
