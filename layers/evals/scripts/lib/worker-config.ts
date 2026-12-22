@@ -6,7 +6,7 @@
 // out instead of let through. Every var is blank unless evals/suite.json sets it.
 // Pure, so test/evals.test.ts can hold it to that.
 
-import { resolve } from 'node:path'
+import { dirname, relative, resolve } from 'node:path'
 
 import { assertLocalUrl } from './local-url'
 
@@ -64,7 +64,9 @@ export function evalWorkerConfig(
 
   const config: Json = { name: `${String(source.name ?? 'mcp')}-evals`, main: opts.entry, vars }
   for (const key of KEPT) if (key in source) config[key] = source[key]
-  if (typeof source.tsconfig === 'string') config.tsconfig = resolve(opts.mcpDir, source.tsconfig)
+  // Wrangler reads this one relative to the config file, even when it is absolute.
+  if (typeof source.tsconfig === 'string')
+    config.tsconfig = relative(dirname(opts.entry), resolve(opts.mcpDir, source.tsconfig))
 
   for (const [key, fields] of Object.entries(LOCAL_BINDINGS)) {
     const bindings = source[key] as Json[] | undefined

@@ -223,7 +223,10 @@ export async function startWorker(
   return {
     origin,
     db: (readOnly = false) => {
-      const db = new DatabaseSync(databaseFile(storage), { readOnly })
+      // A read-only connection cannot open the file once the idle worker has let go of it
+      // (SQLite then has no shared memory to read), so the limit is set on the connection.
+      const db = new DatabaseSync(databaseFile(storage))
+      if (readOnly) db.exec('PRAGMA query_only = ON')
       db.exec('PRAGMA busy_timeout = 5000')
       return db
     },
