@@ -12,6 +12,20 @@ export type TimelineEvent = {
   caption?: string
   /** How long the caption stays up; otherwise until the next caption. */
   captionMs?: number
+  /** Browser mode: what the step pointed at, for the camera. */
+  focus?: Focus
+  /** The page moved or was replaced (goto, scroll, a link), so the camera pulls back. */
+  wide?: true
+}
+
+export type Focus = {
+  /** When the click lands, and when the action (typing, say) is over. */
+  at: number
+  until: number
+  /** The target in CSS pixels, from the viewport's top left. */
+  box: Rect
+  /** The step's own `zoom`; false keeps the camera wide. */
+  zoom?: number | false
 }
 
 export type Timeline = {
@@ -20,6 +34,8 @@ export type Timeline = {
   /** Seconds; the length of the raw recording. */
   duration: number
   events: TimelineEvent[]
+  /** Browser mode: the page's size in CSS pixels, which `focus` boxes are in. */
+  viewport?: { width: number; height: number }
   /** Screen mode: the window to cut out, and the desktop it sits on, in points. */
   crop?: { window: Rect; desktop: Rect }
 }

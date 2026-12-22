@@ -11,6 +11,9 @@ import satori from 'satori'
 
 import { BRAND_OG_COLORS } from '../../../../shared/utils/brand-colors.generated'
 
+import type { FrameStyle } from './spec'
+import type { Rect } from './timeline'
+
 type Node = { type: string; props: Record<string, unknown> }
 type Font = { name: string; data: Buffer; weight: 400 | 600; style: 'normal' }
 
@@ -40,8 +43,11 @@ function loadFonts(root: string): Font[] {
 }
 
 export type CardRenderer = {
-  caption(text: string, width: number, height: number): Promise<Uint8Array>
+  /** `bottom` is the space under the caption, in pixels. */
+  caption(text: string, width: number, height: number, bottom?: number): Promise<Uint8Array>
   card(title: string, lines: string[], width: number, height: number): Promise<Uint8Array>
+  /** The surround of a framed recording, transparent where the recording shows through. */
+  mat(hole: Rect, style: FrameStyle, width: number, height: number): Uint8Array
 }
 
 export function createCards(root: string): CardRenderer {
@@ -57,7 +63,7 @@ export function createCards(root: string): CardRenderer {
   return {
     // Light text on a near-opaque dark box: well over 4.5:1 on any frame
     // underneath, which a caption over moving UI cannot otherwise promise.
-    caption(text, width, height) {
+    caption(text, width, height, bottom = Math.round(height * 0.06)) {
       const size = Math.round(Math.min(width, height) * 0.042)
       const box = h(
         'div',
@@ -85,7 +91,7 @@ export function createCards(root: string): CardRenderer {
           display: 'flex',
           alignItems: 'flex-end',
           justifyContent: 'center',
-          paddingBottom: Math.round(height * 0.06),
+          paddingBottom: bottom,
         },
         [box],
       )
@@ -138,6 +144,23 @@ export function createCards(root: string): CardRenderer {
         ],
       )
       return draw(frame, width, height)
+    },
+    // SVG by hand: satori has no way to cut a hole.
+    mat(hole, style, width, height) {
+      const unit = Math.min(width, height) / 1080
+      const radius = style.radius * unit
+      const box = (dy = 0) =>
+        `x="${hole.x}" y="${hole.y + dy}" width="${hole.width}" height="${hole.height}" rx="${radius}"`
+      const shadow = (dy: number, blur: number, opacity: number) =>
+        `<filter id="b${blur}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${blur * unit}"/></filter>` +
+        `<rect ${box(dy * unit)} fill="#000" fill-opacity="${opacity}" filter="url(#b${blur})"/>`
+      const svg =
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
+        `<mask id="hole" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#fff"/><rect ${box()} fill="#000"/></mask>` +
+        `<g mask="url(#hole)"><rect width="100%" height="100%" fill="${colors[style.background]}"/>` +
+        (style.shadow ? shadow(18, 28, 0.2) + shadow(3, 5, 0.12) : '') +
+        `</g></svg>`
+      return new Resvg(svg).render().asPng()
     },
   }
 }

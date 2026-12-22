@@ -13,6 +13,8 @@ export function cursorScript(): void {
     if (document.getElementById('__demo-cursor')) return
     const cursor = document.createElementNS(NS, 'svg')
     cursor.id = '__demo-cursor'
+    // What stills.ts hides while it takes a picture.
+    cursor.setAttribute('data-demo-overlay', '')
     cursor.setAttribute('width', '28')
     cursor.setAttribute('height', '28')
     cursor.setAttribute('viewBox', '0 0 28 28')
@@ -36,6 +38,7 @@ export function cursorScript(): void {
 
     const ring = (x: number, y: number) => {
       const el = document.createElement('div')
+      el.setAttribute('data-demo-overlay', '')
       Object.assign(el.style, {
         position: 'fixed',
         left: `${x - 18}px`,

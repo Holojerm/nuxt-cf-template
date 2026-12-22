@@ -5,9 +5,12 @@
 
 import { describe, expect, it } from 'vitest'
 
+import { checkNarration, disclosureOf, mixFilter } from '../scripts/lib/audio'
+import { cameraAt, cameraFilter, cameraPath, type CameraPath } from '../scripts/lib/camera'
 import { ffconcatOf } from '../scripts/lib/frames'
 import { reviewSpec } from '../scripts/lib/listing-spec'
-import { checkAgainst, fitFilter, PRESETS, presetOf } from '../scripts/lib/presets'
+import { parseManifest, upsert, type CaptureEntry } from '../scripts/lib/manifest'
+import { checkAgainst, fitFilter, frameRect, PRESETS, presetOf } from '../scripts/lib/presets'
 import { describeStep, parseSpec, viewportOf } from '../scripts/lib/spec'
 import {
   cropPixels,
@@ -17,6 +20,7 @@ import {
   toSrt,
   toVtt,
   type Timeline,
+  type TimelineEvent,
 } from '../scripts/lib/timeline'
 
 const minimal = {
@@ -175,5 +179,177 @@ describe('reviewSpec', () => {
     expect(() =>
       reviewSpec({ appName: 'X', listing: { ...listing, testCases: { positive: [] } } }),
     ).toThrow(/positive/)
+  })
+})
+
+describe('camera', () => {
+  const viewport = { width: 1600, height: 900 }
+  const settings = { scale: 1.8, inMs: 850, outMs: 1000, holdMs: 1200 }
+  const button = (x: number, y: number) => ({ x: x - 50, y: y - 20, width: 100, height: 40 })
+  const click = (at: number, x: number, y: number, zoom?: number | false): TimelineEvent => ({
+    t: at - 0.5,
+    focus: { at, until: at, box: button(x, y), ...(zoom === undefined ? {} : { zoom }) },
+  })
+  const run = (events: TimelineEvent[], duration = 20): Timeline => ({
+    title: 'T',
+    capture: 'browser',
+    duration,
+    viewport,
+    events,
+  })
+  const scaleAt = (path: CameraPath, t: number) => 1600 / cameraAt(path, t).width
+  const ticks = Array.from({ length: 1201 }, (_, i) => i / 60)
+
+  it('starts wide, lands on the click, holds, and is wide again', () => {
+    const path = cameraPath(run([click(5, 800, 450)]), settings)
+    expect(cameraAt(path, 4.1)).toEqual({ x: 0, y: 0, ...viewport })
+    expect(scaleAt(path, 5)).toBeCloseTo(1.8, 1)
+    const landed = cameraAt(path, 6)
+    expect(landed.x + landed.width / 2).toBeCloseTo(800, 0)
+    expect(landed.y + landed.height / 2).toBeCloseTo(450, 0)
+    expect(scaleAt(path, 7.3)).toBeCloseTo(1, 1)
+  })
+
+  it('never leaves the frame or jumps, even when moves interrupt each other', () => {
+    const path = cameraPath(
+      run([
+        click(1, 20, 20),
+        click(1.3, 1580, 880),
+        { t: 1.6, wide: true },
+        click(4, 1590, 10),
+        click(8, 10, 890, 3),
+      ]),
+      settings,
+    )
+    let last = cameraAt(path, 0)
+    for (const t of ticks) {
+      const rect = cameraAt(path, t)
+      expect(rect.x).toBeGreaterThanOrEqual(0)
+      expect(rect.y).toBeGreaterThanOrEqual(0)
+      expect(rect.x + rect.width).toBeLessThanOrEqual(1600.001)
+      expect(rect.y + rect.height).toBeLessThanOrEqual(900.001)
+      expect(rect.width / rect.height).toBeCloseTo(16 / 9)
+      expect(Math.abs(rect.x - last.x)).toBeLessThan(80)
+      last = rect
+    }
+  })
+
+  it('stays in between nearby clicks and leaves between distant ones', () => {
+    const lowest = (path: CameraPath, from: number, to: number) =>
+      Math.min(...ticks.filter((t) => t >= from && t <= to).map((t) => scaleAt(path, t)))
+    const near = cameraPath(run([click(3, 400, 300), click(5.5, 1200, 700)]), settings)
+    expect(lowest(near, 3, 5.5)).toBeGreaterThan(1.7)
+    const far = cameraPath(run([click(3, 400, 300), click(9, 1200, 700)]), settings)
+    expect(lowest(far, 3, 9)).toBeCloseTo(1, 1)
+    // A target already well inside the picture does not move it.
+    const inside = cameraPath(run([click(3, 800, 450), click(4.5, 900, 500)]), settings)
+    expect(inside.moves).toHaveLength(2)
+  })
+
+  it('obeys a step zoom, and stays wide for a target that fills the page', () => {
+    expect(scaleAt(cameraPath(run([click(5, 800, 450, 2.5)]), settings), 6)).toBeCloseTo(2.5, 1)
+    expect(cameraPath(run([click(5, 800, 450, false)]), settings).moves).toEqual([])
+    const page = { t: 1, focus: { at: 1, until: 1, box: { x: 0, y: 0, width: 1500, height: 800 } } }
+    const path = cameraPath(run([page]), settings)
+    expect(path.moves).toEqual([])
+    expect(cameraFilter(path, 30)).toBe('')
+  })
+
+  it('pulls out before the end and when the page moves', () => {
+    const end = cameraPath(run([click(5, 800, 450)], 6.5), settings)
+    expect(scaleAt(end, 6.5)).toBeCloseTo(1, 1)
+    const scrolled = cameraPath(run([click(5, 800, 450), { t: 5.4, wide: true }]), settings)
+    expect(scrolled.moves[1]!.start).toBeCloseTo(5.4)
+  })
+
+  it('needs a run that recorded its targets', () => {
+    expect(() =>
+      cameraPath({ title: 'T', capture: 'browser', duration: 1, events: [] }, settings),
+    ).toThrow(/record it again/)
+  })
+})
+
+describe('camera, frame, stills and sound in a spec', () => {
+  it('are absent unless asked for, and take defaults from an empty block', () => {
+    const spec = parseSpec(minimal)
+    for (const key of ['camera', 'frame', 'narration', 'music'])
+      expect(spec).not.toHaveProperty(key)
+    const on = parseSpec({ ...minimal, camera: {}, frame: {} })
+    expect(on.camera).toEqual({ scale: 1.8, inMs: 850, outMs: 1000, holdMs: 1200 })
+    expect(on.frame).toMatchObject({ inset: 0.06, background: 'ground' })
+  })
+
+  it('renders no video for a spec that is only stills', () => {
+    const shots = [{ goto: '/' }, { shot: { name: 'home', dark: true } }]
+    expect(parseSpec({ ...minimal, steps: shots }).presets).toEqual([])
+    expect(parseSpec({ ...minimal, steps: [...minimal.steps, ...shots] }).presets).toEqual([
+      'review',
+    ])
+    expect(() => parseSpec({ ...minimal, presets: [] })).toThrow(/presets/)
+    expect(() => parseSpec({ ...minimal, steps: [...shots, shots[1]] })).toThrow(/same name/)
+    expect(() => parseSpec({ title: 'x', capture: 'screen', steps: [shots[1]] })).toThrow(/browser/)
+    expect(() => parseSpec({ ...minimal, steps: [{ shot: { name: '../x' } }] })).toThrow(/steps\.0/)
+  })
+
+  it('takes zoom only where there is something to zoom to', () => {
+    expect(() => parseSpec({ ...minimal, steps: [{ click: 'a', zoom: false }] })).not.toThrow()
+    expect(() => parseSpec({ ...minimal, steps: [{ goto: '/', zoom: 2 }] })).toThrow(/Invalid/)
+  })
+
+  it('centres the framed recording and keeps its shape', () => {
+    for (const preset of Object.values(PRESETS)) {
+      const box = frameRect(preset, 0.06, { width: 1600, height: 900 })
+      expect(Math.abs(box.x * 2 + box.width - preset.width)).toBeLessThanOrEqual(2)
+      expect(Math.abs(box.y * 2 + box.height - preset.height)).toBeLessThanOrEqual(2)
+      expect(box.width / box.height).toBeCloseTo(16 / 9, 1)
+    }
+  })
+
+  it('says everything that was added', () => {
+    expect(disclosureOf(parseSpec(minimal))).toBe(
+      'A screen recording of the live product, in real time. Captions were added afterwards.',
+    )
+    const spec = parseSpec({ ...minimal, camera: {}, narration: 'a.m4a', music: { file: 'b.mp3' } })
+    expect(disclosureOf(spec)).toContain('Captions, zooms, narration and music were added')
+    expect(disclosureOf({ ...spec, disclosure: 'Real app.' })).toBe(
+      'Real app. Narration was added afterwards.',
+    )
+  })
+
+  it('refuses a narration that does not fit and ducks music under one that does', () => {
+    expect(() => checkNarration(31, 30)).toThrow(/31\.0 s.*30\.0 s/)
+    expect(() => checkNarration(30, 30)).not.toThrow()
+    const both = mixFilter({ narration: true, music: { gainDb: -16, seconds: 90 }, total: 30 })
+    expect(both).toContain('sidechaincompress')
+    expect(both).toContain('afade=t=out:st=28.500')
+    expect(both).not.toContain('atempo')
+    expect(mixFilter({ narration: true, total: 30 })).not.toContain('sidechain')
+  })
+})
+
+describe('media.json', () => {
+  const entry: CaptureEntry = {
+    kind: 'capture',
+    type: 'image',
+    src: '/media/home.webp',
+    width: 3200,
+    height: 1800,
+    alt: 'The home page.',
+    source: { spec: 'demos/home.json', recordedAt: '2026-12-21' },
+  }
+
+  it('keeps other entries and the policy, and lists files nothing uses any more', () => {
+    const photo = { kind: 'photo', src: '/media/x.webp' }
+    const before = parseManifest(
+      JSON.stringify({
+        generated: 'illustration',
+        assets: { photo, home: { ...entry, dark: '/media/home.dark.webp' } },
+      }),
+    )
+    const { manifest, stale } = upsert(before, 'home', entry)
+    expect(manifest).toEqual({ generated: 'illustration', assets: { photo, home: entry } })
+    expect(stale).toEqual(['/media/home.dark.webp'])
+    expect(() => upsert(before, 'photo', entry)).toThrow(/not a capture/)
+    expect(() => parseManifest('{}')).toThrow(/assets/)
   })
 })
