@@ -34,18 +34,20 @@ const variants = computed(() => {
 </script>
 
 <template>
-  <!-- Not NuxtImg: the files are already small WebPs, and its resizer 404s on any zone
-       without Image Transformations. -->
-  <img
-    v-for="variant in variants"
-    :key="variant.src"
-    v-bind="$attrs"
-    :alt="asset.alt"
-    :width="asset.width"
-    :height="asset.height"
-    :loading="eager ? 'eager' : 'lazy'"
-    :src="variant.src"
-    class="h-auto max-w-full"
-    :class="variant.class"
-  />
+  <MediaAiLabel :shown="asset.aiLabel">
+    <!-- Not NuxtImg: the files are already small WebPs, and its resizer 404s on any zone
+         without Image Transformations. -->
+    <img
+      v-for="variant in variants"
+      :key="variant.src"
+      v-bind="$attrs"
+      :alt="asset.alt"
+      :width="asset.width"
+      :height="asset.height"
+      :loading="eager ? 'eager' : 'lazy'"
+      :src="variant.src"
+      class="h-auto max-w-full"
+      :class="variant.class"
+    />
+  </MediaAiLabel>
 </template>

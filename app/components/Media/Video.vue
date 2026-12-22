@@ -7,6 +7,9 @@
 // its poster for anyone who prefers reduced motion until they press play themselves.
 import { mediaVideos, type MediaVideoAsset, type MediaVideoName } from '#build/media'
 
+// A page's classes belong to the clip, not to the label under it.
+defineOptions({ inheritAttrs: false })
+
 const { name, loop = false } = defineProps<{
   name: MediaVideoName
   loop?: boolean
@@ -55,34 +58,36 @@ onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
-  <div class="relative">
-    <video
-      ref="video"
-      :key="asset.src"
-      class="h-auto w-full"
-      :width="asset.width"
-      :height="asset.height"
-      :poster="asset.poster"
-      :aria-label="asset.alt"
-      :controls="!loop"
-      :loop="loop"
-      :muted="loop"
-      preload="none"
-      playsinline
-      @play="playing = true"
-      @pause="playing = false"
-    >
-      <source :src="asset.src" type="video/mp4" />
-      <track kind="captions" srclang="en" label="English" :src="asset.captions" />
-    </video>
-    <UButton
-      v-if="loop"
-      :icon="playing ? 'i-lucide-pause' : 'i-lucide-play'"
-      :aria-label="playing ? 'Pause video' : 'Play video'"
-      color="neutral"
-      variant="outline"
-      class="absolute right-3 bottom-3 min-touch"
-      @click="toggle"
-    />
-  </div>
+  <MediaAiLabel :shown="asset.aiLabel">
+    <div class="relative" v-bind="$attrs">
+      <video
+        ref="video"
+        :key="asset.src"
+        class="h-auto w-full"
+        :width="asset.width"
+        :height="asset.height"
+        :poster="asset.poster"
+        :aria-label="asset.alt"
+        :controls="!loop"
+        :loop="loop"
+        :muted="loop"
+        preload="none"
+        playsinline
+        @play="playing = true"
+        @pause="playing = false"
+      >
+        <source :src="asset.src" type="video/mp4" />
+        <track kind="captions" srclang="en" label="English" :src="asset.captions" />
+      </video>
+      <UButton
+        v-if="loop"
+        :icon="playing ? 'i-lucide-pause' : 'i-lucide-play'"
+        :aria-label="playing ? 'Pause video' : 'Play video'"
+        color="neutral"
+        variant="outline"
+        class="absolute right-3 bottom-3 min-touch"
+        @click="toggle"
+      />
+    </div>
+  </MediaAiLabel>
 </template>
