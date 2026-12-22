@@ -25,6 +25,7 @@ Read the row that matches what you are about to touch. Do not load them all.
 | [`.claude/docs/email.md`](.claude/docs/email.md) | Resend, the `EMAIL_QUEUE`, retry/dead-letter, notification decisions | Adding or changing any outbound email |
 | [`.claude/docs/seo.md`](.claude/docs/seo.md) | `useSeo()`, `publicPage` meta, structured data, the blog | Adding or editing a page, or writing in `content/blog/` |
 | [`.claude/docs/images.md`](.claude/docs/images.md) | `<NuxtImg>` at the edge vs. transforming a private R2 object in the Worker | Rendering any image, adding a thumbnail, or debugging a `/cdn-cgi/image/` 404 |
+| [`.claude/docs/content.md`](.claude/docs/content.md) | What marketing content to make and in what order, what to refuse, who may publish it | Planning or making a still, clip or post, or running `/content` |
 | [`.claude/docs/media.md`](.claude/docs/media.md) | `media.json`, `<MediaImage>` and `<MediaVideo>`, location data in photographs, how MP4s answer range requests | Putting a screenshot, photograph or video on a page |
 | [`.claude/docs/brand.md`](.claude/docs/brand.md) | How every icon is generated from one `Logo.vue` | Redesigning the mark or fixing `brand:check` |
 | [`.claude/docs/agent-setup.md`](.claude/docs/agent-setup.md) | MCP servers, skills, slash commands, cloud routines | Configuring tooling, or setting up a fork |
