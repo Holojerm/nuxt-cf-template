@@ -38,7 +38,7 @@ An image has no `poster` or `captions`, and may add `dark`: the same shot in dar
 
 | `kind` | Required in `source` | |
 | --- | --- | --- |
-| `capture` | `spec`, `recordedAt` | The real product, recorded from a demo spec |
+| `capture` | `spec`, `recordedAt` | The real product, recorded from a demo spec, or a launch film made from its interface (`film.json`) |
 | `photo` | `by`, `takenAt` | Add `consent` when a person is recognisable; the check cannot tell, so look |
 | `drawn` | `from` | The code that draws it |
 | `generated` | `use`, `model`, `prompt`, `createdAt`, `reviewedBy` | Made by a model. `use` is `illustration` or `b-roll` |

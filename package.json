@@ -103,6 +103,7 @@
     "@types/mustache": "^4.2.6",
     "axe-core": "^4.14.1",
     "drizzle-kit": "^0.31.11",
+    "hyperframes": "0.10.21",
     "nitro": "3.0.261103-rc",
     "nuxt-mcp": "^0.2.6",
     "oxfmt": "^0.83.0",
