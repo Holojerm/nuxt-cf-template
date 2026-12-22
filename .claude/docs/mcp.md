@@ -208,4 +208,5 @@ has moved, and a rebuild that changes nothing costs seconds.
 1. Register it in `mcp/src/server.ts` with the full declaration above. Start the handler with `loadAuthorizedUser(env)`, as the shipped tools do.
 2. Add a positive test case for it to `mcp/listing.json`.
 3. `bun run mcp:check`, then `bun run mcp:typecheck` (needs `bun install` inside `mcp/`).
-4. Deploy. Claude's directory picks the tool up from the live server and ChatGPT's on its daily rescan. The registry entry lists no tools, so it needs no new version for this.
+4. Check that a real model picks it: `bun layers/evals/scripts/evals.ts run --case <its case>` ([evals.md](evals.md)).
+5. Deploy. Claude's directory picks the tool up from the live server and ChatGPT's on its daily rescan. The registry entry lists no tools, so it needs no new version for this.

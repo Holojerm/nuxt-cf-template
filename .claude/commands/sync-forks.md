@@ -7,7 +7,7 @@ Bring the forks of **nuxt-cf-template** up to date with the template and open a 
 $ARGUMENTS
 
 A sync is a **layer bump**: re-pull the fork's vendored layers at one template commit. Template
-features live in `layers/<name>/` (billing, credentials, demo, feedback, files, pwa, referral, social);
+features live in `layers/<name>/` (billing, credentials, demo, evals, feedback, files, pwa, referral, social);
 the fork's `layers.lock.json` records which it vendors, at what commit and content hash, and
 `layers:check` (in `bun run ci`) enforces it. Only if non-layer template files also changed since
 the fork's `template.syncedSha` do you need "Core files". See `.claude/docs/patterns.md` › Vendored layers.

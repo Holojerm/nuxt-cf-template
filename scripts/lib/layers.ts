@@ -32,6 +32,7 @@ export const TEMPLATE_LAYERS: readonly string[] = [
   'billing',
   'credentials',
   'demo',
+  'evals',
   'feedback',
   'files',
   'pwa',
