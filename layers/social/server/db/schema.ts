@@ -33,7 +33,8 @@ export const socialPosts = sqliteTable(
     // App-defined, e.g. 'alert' or 'digest'; with `ref` it names the post.
     kind: text('kind').notNull(),
     ref: text('ref').notNull(),
-    // JSON SocialBody: { posts: string[] }, more than one post is a thread.
+    // JSON SocialBody: { posts: string[], media? }, more than one post is a
+    // thread. The drain adds `asset`, Buffer's id for the uploaded media.
     body: text('body').notNull(),
     // queued | sending | sent | dry-run | suppressed | failed | unknown — see SOCIAL_STATUSES
     status: text('status').notNull().default('queued'),
