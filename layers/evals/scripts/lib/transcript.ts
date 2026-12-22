@@ -102,6 +102,8 @@ interface Expected {
   model: string
   /** Built-in tools it may have. */
   builtIn: string[]
+  /** Local servers it was given (session.ts). Each has to be connected. */
+  localServers?: string[]
 }
 
 const isInit = (line: Line) => line.type === 'system' && line.subtype === 'init'
@@ -109,16 +111,26 @@ const isInit = (line: Line) => line.type === 'system' && line.subtype === 'init'
 /** True for the line that ends a reply. Parsed, since a tool's input may hold the same words. */
 export const endsReply = (line: string) => parseLines(line)[0]?.type === 'result'
 
-function initProblem(init: Line, { server, model, builtIn }: Expected): string | null {
+function initProblem(
+  init: Line,
+  { server, model, builtIn, localServers = [] }: Expected,
+): string | null {
   const servers = init.mcp_servers ?? []
   if (server !== null) {
     const status = servers.find((s) => s.name === server)?.status
     if (status !== 'connected') return `The MCP server was ${status ?? 'missing'}, not connected`
   }
-  const others = servers.filter((s) => s.name !== server)
+  for (const name of localServers) {
+    const status = servers.find((s) => s.name === name)?.status
+    if (status !== 'connected') return `The local server ${name} was ${status ?? 'missing'}`
+  }
+  const known = [server, ...localServers]
+  const others = servers.filter((s) => !known.includes(s.name))
   if (others.length) return `Other MCP servers were loaded: ${others.map((s) => s.name).join(', ')}`
   const extra = (init.tools ?? []).filter(
-    (tool) => !(server !== null && tool.startsWith(`mcp__${server}__`)) && !builtIn.includes(tool),
+    (tool) =>
+      !known.some((name) => name !== null && tool.startsWith(`mcp__${name}__`)) &&
+      !builtIn.includes(tool),
   )
   if (extra.length) return `Built-in tools were loaded: ${extra.join(', ')}`
   if (init.model !== model) return `Ran on ${init.model}, not ${model}`
@@ -226,9 +238,9 @@ export function readStructured(
 
 export function summarize(
   output: string,
-  expected: { server: string; model: string; toolSearch: boolean },
+  expected: { server: string; model: string; toolSearch: boolean; localServers?: string[] },
 ): RunSummary {
-  const { server, model, toolSearch } = expected
+  const { server, model, toolSearch, localServers = [] } = expected
   const lines = parseLines(output)
   const results = toolResults(lines)
   const prefix = `mcp__${server}__`
@@ -245,7 +257,10 @@ export function summarize(
       }
     })
   return {
-    problem: problemOf(lines, { server, model, builtIn: toolSearch ? [TOOL_SEARCH] : [] }),
+    problem: problemOf(lines, {
+      ...{ server, model, localServers },
+      builtIn: toolSearch ? [TOOL_SEARCH] : [],
+    }),
     calls,
     answer: lines.findLast((l) => l.type === 'result')?.result ?? '',
     ...spendOf(lines),

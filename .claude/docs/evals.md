@@ -88,6 +88,10 @@ A case is one message unless it has a `customer`. Then Haiku 5.5 plays a person 
 - An unusable reply from the customer is an error, not a fail.
 - What it costs: the template's own case takes 2 messages and about 15,000 tokens a run, $0.015 at list prices with the customer and the judge included. A 3-message chat took about 26,000 tokens, $0.03.
 
+## Files, and a client's own tools
+
+For an app's own runner, which imports `lib/`; `evals.ts` cases are words only. A `Session` takes a list of text, picture and PDF blocks as its `prompt`. `localServers` starts more MCP servers on this machine over stdio, to stand in for something the real client has, such as running code on an attached file. Each starts with an empty environment, so it never holds the credential. It runs what the model writes: confine it (on a Mac, `sandbox-exec` with no network).
+
 ## The judge
 
 Code decides everything it can. For the rest, `expect.judge` holds questions for Opus 5.6, one call each. It is asked only when every code check has passed.
@@ -133,7 +137,7 @@ Code decides everything it can. For the rest, `expect.judge` holds questions for
 | A production server is tested | The runner starts its own worker, and `assertLocalUrl` refuses any other address before sign-in and before Claude gets it |
 | Real data is read or written | The worker's config is derived (`layers/evals/scripts/lib/worker-config.ts`): local bindings only, no routes, account or remote ids. Wrangler gets an empty HOME, so it has no login |
 | Usage is counted as real | Every var is blank unless the suite sets it, and the suite cannot set a live key or a public URL. `layers/evals/worker/guard.ts` checks this again inside the running worker, and blocks every request that leaves the machine. The report lists the blocked hosts |
-| A model has other tools | No built-in tools, settings, memory or other MCP servers. The customer and the judge have no MCP server at all. A session that lists one is an error |
+| A model has other tools | No built-in tools, settings, memory or other MCP servers, except the `localServers` a runner names. The customer and the judge have no MCP server at all. A session that lists one is an error |
 
 A tool that needs the network therefore fails in an eval. Test that part elsewhere.
 

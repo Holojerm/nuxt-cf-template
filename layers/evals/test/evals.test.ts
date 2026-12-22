@@ -36,7 +36,7 @@ import {
   totals,
   type RunResult,
 } from '../scripts/lib/report'
-import { askArgs, claudeArgs, mcpConfig } from '../scripts/lib/session'
+import { askArgs, claudeArgs, mcpConfig, userMessage } from '../scripts/lib/session'
 import { casesOf, SuiteSchema } from '../scripts/lib/suite'
 import {
   endsReply,
@@ -321,8 +321,26 @@ describe('summarize', () => {
       output_tokens: 4,
     },
   }
-  const read = (lines: object[], with_ = expected) =>
+  const read = (lines: object[], with_: Parameters<typeof summarize>[1] = expected) =>
     summarize(lines.map((l) => JSON.stringify(l)).join('\n'), with_)
+
+  it('allows the local servers a run was given, once they are connected, and no other', () => {
+    const both = (status: string) => ({
+      ...init,
+      tools: [...init.tools, 'mcp__files__run_python'],
+      mcp_servers: [...init.mcp_servers, { name: 'files', status }],
+    })
+    const given = { ...expected, localServers: ['files'] }
+    const helper = {
+      type: 'assistant',
+      message: { content: [{ type: 'tool_use', id: '2', name: 'mcp__files__run_python' }] },
+    }
+    const run = read([both('connected'), helper, call, answer(), result], given)
+    expect(run.problem).toBeNull()
+    expect(run.calls.map((c) => c.name)).toEqual(['whoami'])
+    expect(read([both('failed'), result], given).problem).toMatch(/files was failed/)
+    expect(read([both('connected'), result]).problem).toMatch(/Other MCP servers/)
+  })
 
   it('reads calls, answer and cost', () => {
     expect(read([init, call, answer(), result])).toEqual({
@@ -656,6 +674,29 @@ describe('the Claude session', () => {
     const chat = claudeArgs(base, 'mcp.json', true)
     expect(chat).not.toContain('Hi')
     expect(chat[chat.indexOf('--input-format') + 1]).toBe('stream-json')
+  })
+
+  it('takes a message with a file on stdin', () => {
+    const data = { type: 'base64', media_type: 'application/pdf', data: 'AA==' } as const
+    const prompt = [{ type: 'document' as const, source: data }]
+    const args = claudeArgs({ ...session, prompt, toolSearch: false }, 'mcp.json')
+    expect(args[args.indexOf('--input-format') + 1]).toBe('stream-json')
+    expect(JSON.parse(userMessage(prompt)).message.content).toEqual(prompt)
+  })
+
+  it('starts a local server without the session’s environment', () => {
+    const given = {
+      ...session,
+      toolSearch: false,
+      localServers: { files: { command: '/bin/x', args: ['a'] } },
+    }
+    expect(JSON.parse(mcpConfig(given)).mcpServers.files).toEqual({
+      ...{ type: 'stdio', command: '/usr/bin/env', args: ['-i', '/bin/x', 'a'] },
+    })
+    const args = claudeArgs(given, 'mcp.json')
+    expect(args[args.indexOf('--allowedTools') + 1]).toBe('mcp__app,mcp__files')
+    const clash = { ...given, localServers: { app: { command: '/bin/x', args: [] } } }
+    expect(() => mcpConfig(clash)).toThrow(/Two MCP servers/)
   })
 
   it('gets the credential that was asked for, never the other kind', () => {
