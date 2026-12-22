@@ -10,7 +10,7 @@ import { db } from '@nuxthub/db'
 
 import { recordOpsEvent } from '#server/utils/ops'
 
-import { createBufferPublisher } from '../../utils/buffer'
+import { createBufferPublisher, createBufferUploader } from '../../utils/buffer'
 import { drainSocialPosts, readSocialConfig, type SocialDrainResult } from '../../utils/social'
 import { logEvent } from '#server/utils/log'
 
@@ -22,12 +22,14 @@ export default defineTask<{ skipped: 'unconfigured' } | SocialDrainResult>({
     description: 'Send due posts from the social outbox through Buffer',
   },
   async run() {
-    const config = readSocialConfig(useRuntimeConfig().social)
+    const { social, public: site } = useRuntimeConfig()
+    const config = readSocialConfig(social, site.appUrl)
     if (!config) return { result: { skipped: 'unconfigured' } }
 
     const outcome = await drainSocialPosts(db, {
       config,
       publisher: createBufferPublisher(config.apiKey),
+      uploader: createBufferUploader(config.apiKey, social.organizationId),
     })
     // A failed or maybe-sent post needs a person, so it goes to the ops spool.
     for (const problem of outcome.problems) {

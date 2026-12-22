@@ -262,6 +262,24 @@ carries no local patch for it. The checks that make that true:
   tests in `layers/<name>/test/`. A layer table may reference core's (files → `users`) by
   importing the app's `server/db/schema.ts` relatively; the path is the same in every app.
 
+### Social posts with an image or video
+
+`compose()` in `enqueueSocialPost()` may return `media` beside `posts`:
+
+```ts
+compose: (service) => ({
+  posts: [fitSocialText(service, title, url)],
+  media: { type: 'image', url: `${appUrl}/media/launch.png`, alt: 'The new dashboard' },
+})
+```
+
+- One per post; in a thread it goes on the first post. The URL must be https on the app's own
+  origin and end in a file extension; an image needs `alt`. Anything else fails the row.
+- Buffer has no alt text field for video and no AI label for Bluesky, so put both in the text.
+  `aiGenerated: true` sets X's label.
+- The Buffer key needs `assets:write` and `assets:read`. Settings are in the header of
+  `layers/social/nuxt.config.ts`; the retry rules are in `layers/social/server/utils/social.ts`.
+
 ### Fork-owned layers
 
 A fork puts its own product domains in `layers/<domain>/` too: authored there, never in
