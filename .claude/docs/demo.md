@@ -3,7 +3,7 @@
 The demo layer (`layers/demo/`) records product demo videos and stills from a spec: a directory-review video of the MCP server running in ChatGPT, a walkthrough of the app's own pages, a 9:16 clip for Shorts, a sharp screenshot in light and dark. It is tooling only. It adds no pages, routes or Worker code. `demo publish` puts a finished file in the app's own `public/media/`; nothing here uploads or posts anywhere.
 
 > **Load this when:** making or changing a demo video or a product still, filling `mcp/listing.json › demoRecordingUrl`, or touching `layers/demo/`.
-> Canonical index: [AGENTS.md](../../AGENTS.md). Command: `/demo-video`.
+> Canonical index: [AGENTS.md](../../AGENTS.md). Command: `/demo-video`. Launch films with motion graphics: [films.md](films.md).
 
 ---
 
@@ -154,7 +154,7 @@ Each rule below is what keeps a demo usable in review and in ads.
 - **ffmpeg** with libx264 on PATH: `brew install ffmpeg` on the Air and the mini. Homebrew's build has no libwebp, so Chromium encodes the WebPs. Playwright's bundled ffmpeg only encodes VP8, so it is not enough.
 - **Chromium for Playwright**: `bun run playwright:install`, the same as the browser suites.
 - **Screen mode only:** Screen Recording permission (System Settings › Privacy & Security) for the app that runs bun, granted once per machine by the owner. Also needed: Automation permission for `osascript` to read Chrome's window bounds, and a logged-in desktop session. The mini over SSH has no screen to record.
-- No npm dependencies beyond the template's: Playwright, satori, resvg and zod are already there.
+- No npm dependencies beyond the template's: Playwright, satori, resvg and zod are already there. HyperFrames is only for launch films ([films.md](films.md)).
 
 ## Checking a change
 

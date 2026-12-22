@@ -1,0 +1,95 @@
+<!-- One <section> per picture, on screen for the shots it names. Words, pieces and the mark are
+     filled in by the build: this file only places them. Use the app's own tokens. -->
+<style>
+  .accent {
+    background: var(--ui-primary);
+    color: var(--ui-bg);
+  }
+  .ground {
+    background: var(--ui-bg-muted);
+    color: var(--ui-text-highlighted);
+  }
+  .title {
+    position: absolute;
+    left: 130px;
+    font-family: var(--font-display, var(--font-sans));
+    font-size: 230px;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .card {
+    position: absolute;
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .card img {
+    width: 100%;
+  }
+  #pen {
+    background: var(--ui-primary);
+  }
+  #button {
+    position: absolute;
+  }
+  #button img {
+    width: 100%;
+  }
+  #fill {
+    background: var(--ui-primary);
+    border-radius: 20px;
+  }
+  #cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 84px;
+  }
+  #mark {
+    position: absolute;
+    left: 130px;
+    top: 190px;
+    width: 150px;
+  }
+  [data-format='vertical'] .title {
+    left: 70px;
+    font-size: 150px;
+  }
+  [data-format='vertical'] #mark {
+    left: 70px;
+    top: 560px;
+  }
+</style>
+<section class="accent" data-shot="hook">
+  <div class="title" id="hook" data-words="hook"></div>
+</section>
+<section class="accent" data-shot="pile read">
+  <div id="world">
+    <div class="card"><img data-piece="auth" /></div>
+    <div class="card"><img data-piece="billing" /></div>
+    <div class="card"><img data-piece="edge" /></div>
+    <div class="card"><img data-piece="email" /></div>
+    <div class="card"><img data-piece="design" /></div>
+    <div class="card"><img data-piece="agents" /></div>
+    <div id="pen"></div>
+  </div>
+</section>
+<section class="ground" data-shot="done">
+  <div class="title" id="done" data-words="done"></div>
+</section>
+<section class="ground" data-shot="press">
+  <div id="button"><img data-piece="start" /></div>
+  <div id="fill"></div>
+  <svg id="cursor" viewBox="0 0 24 24">
+    <path
+      d="M4 2.5 19.5 11l-6.7 1.9L9.6 19.3Z"
+      fill="#1d1a17"
+      stroke="#fff"
+      stroke-width="1.6"
+      stroke-linejoin="round"
+    />
+  </svg>
+</section>
+<section class="accent" data-shot="end">
+  <div id="mark" data-mark></div>
+  <div class="title" id="end" data-words="end"></div>
+</section>
