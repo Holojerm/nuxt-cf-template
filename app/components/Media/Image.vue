@@ -55,6 +55,6 @@ const variants = computed(() => {
   >
     <!-- `custom` only to drop the inline onerror NuxtImg renders on the server, which the CSP
          blocks and reports on every page load. -->
-    <img v-bind="{ ...imgAttrs, onerror: undefined }" :src="src" />
+    <img v-bind="{ ...imgAttrs, onerror: undefined }" :src="src" :alt="asset.alt" />
   </NuxtImg>
 </template>
