@@ -63,7 +63,7 @@ One JSON file per video, in the app's `demos/`. The schema, with every default, 
 - **Captions** run from their step to the next caption. Keep each to 84 characters (two lines of ~42); `check` warns past that.
 - **Viewports**: `wide` (1600×900, the default), `desktop`, `laptop`, `mobile` (393×852), `tablet`, or `{ width, height }`. `scale` 2 by default, so text stays sharp after scaling. Record vertical clips with `mobile`; cropping a desktop frame to 9:16 loses the UI.
 - **Sign-in** (`auth`), browser mode:
-  - `dev`: the local dev server's `POST /api/auth/dev`. Local only.
+  - `dev`: the local dev server's `POST /api/auth/dev`, or the app's own shortcut at `path`. Local only.
   - `storageState`: a saved Playwright session file.
   - `profile`: a browser profile a person signed in to once with `demo login`. Agents never type passwords into a production sign-in form, so a production run needs this or a seeded demo account behind `dev`.
 
@@ -91,7 +91,7 @@ All four are off unless the spec asks for them, and a spec without them renders 
 - **`shot`** steps (browser mode) save a still of the page, or of one element with `selector`, at the spec's `scale` and without the drawn cursor: `out/<name>.webp`, plus `out/<name>.dark.webp` with `dark`. The PNG masters are in `stills/`. While a shot is taken the video holds its picture, about half a second, or two with `dark`, so put shots where the page is at rest. A spec with shots and no captions, cards or `presets` is stills only: it films nothing and needs no ffmpeg. A selector crops exactly to its element, so choose one with padding of its own.
 - **`narration`** is a file a person recorded; it starts at the video's first frame, intro card included. **There is no synthetic voice, and none may be passed off as narration** (owner's decision, 2026-12-21). Record first, then narrate while watching the result, and render again with `--narration`. A narration longer than the video is an error: nothing is cut or sped up to fit.
 - **`music`** ducks under the narration, and fades out if it is longer than the video. Use only tracks the app has the right to use. The mix is normalised to about -14 LUFS.
-- Dev servers draw their own overlays (Nuxt DevTools, the warnings badge). Take publishable stills from a built app or production.
+- To record a dev server, start it with `NUXT_DEVTOOLS=false`. The recorder hides Nuxt's warnings badge itself.
 
 `camera.ts` is a pure function from time to a rectangle, and the ffmpeg filter is generated from the same numbers. It uses `perspective`, which samples at a fraction of a pixel: on a test target it wobbled 0.02 px between frames, against 1.1 px for `zoompan`.
 
