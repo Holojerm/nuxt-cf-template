@@ -1,0 +1,62 @@
+{
+  "title": "Start with your own product",
+  "remember": "The chores are done, so start with your own product.",
+  "seconds": 16,
+  "bpm": 120,
+  "shots": [
+    {
+      "id": "hook",
+      "at": 0,
+      "words": "Six chores\nbefore your product",
+      "shows": "The line on the brand's color, already there on the first frame"
+    },
+    {
+      "id": "pile",
+      "at": 2.5,
+      "shows": "Six real feature cards land, one per beat",
+      "cause": "The six chores the line promised"
+    },
+    {
+      "id": "read",
+      "at": 6,
+      "shows": "The camera goes in on the billing card and underlines its title",
+      "cause": "The pile is complete, so look at one"
+    },
+    {
+      "id": "done",
+      "at": 8.5,
+      "words": "Already done",
+      "shows": "The answer, alone on the page's own ground",
+      "cause": "The card said it works"
+    },
+    {
+      "id": "press",
+      "at": 10.5,
+      "shows": "The page's own button; the cursor presses it at 12 s and its color fills the frame",
+      "cause": "Nothing left to do but start"
+    },
+    {
+      "id": "end",
+      "at": 12.5,
+      "words": "Start with\nyour own product",
+      "shows": "The mark and the line on the button's color",
+      "cause": "The button became this ground"
+    }
+  ],
+  "capture": {
+    "baseUrl": "http://localhost:3000",
+    "viewport": "wide",
+    "steps": [
+      { "goto": "/" },
+      { "piece": { "name": "auth", "selector": "main .grid > :nth-child(1)" } },
+      { "piece": { "name": "billing", "selector": "main .grid > :nth-child(2)", "marks": { "title": "h3::text" } } },
+      { "piece": { "name": "edge", "selector": "main .grid > :nth-child(3)" } },
+      { "piece": { "name": "email", "selector": "main .grid > :nth-child(4)" } },
+      { "piece": { "name": "design", "selector": "main .grid > :nth-child(5)" } },
+      { "piece": { "name": "agents", "selector": "main .grid > :nth-child(6)" } },
+      { "piece": { "name": "start", "selector": "main a:has-text('Get started')" } }
+    ]
+  },
+  "poster": 1.5,
+  "loop": { "from": 2.5, "to": 8.5 }
+}
