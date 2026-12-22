@@ -42,6 +42,8 @@ const CaptureStepSchema = z.union([
         .strict(),
     })
     .strict(),
+  // Another screen size from here on, such as a phone's for the vertical cut.
+  z.object({ viewport: SpecSchema.shape.viewport.unwrap() }).strict(),
   // For the capture only: hide a sticky header that would cover a piece.
   z.object({ css: z.string().min(1) }).strict(),
   StepSchema,

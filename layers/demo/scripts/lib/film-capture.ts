@@ -101,17 +101,29 @@ async function brandCss(page: Page, assets: string): Promise<string> {
   return css.join('\n')
 }
 
-/** An element's box, or with `::text` after the selector, the box of the words in it. */
+/**
+ * An element's box. With `::text` after the selector, the box of the words in it;
+ * with `::text(3 × 5)`, of the part that pattern finds.
+ */
 async function markBox(piece: Locator, selector: string): Promise<Rect | null> {
-  const words = selector.endsWith('::text')
-  const element = piece.locator(words ? selector.slice(0, -'::text'.length) : selector).first()
+  const words = selector.match(/^(.+)::text(?:\((.+)\))?$/)
+  const element = piece.locator(words?.[1] ?? selector).first()
   if (!words) return element.boundingBox()
-  return element.evaluate((node) => {
+  return element.evaluate((node, pattern) => {
     const range = document.createRange()
     range.selectNodeContents(node)
+    if (pattern) {
+      const texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+      let found: RegExpMatchArray | null = null
+      while (!found && texts.nextNode())
+        found = texts.currentNode.textContent!.match(new RegExp(pattern))
+      if (!found) return null
+      range.setStart(texts.currentNode, found.index!)
+      range.setEnd(texts.currentNode, found.index! + found[0].length)
+    }
     const { x, y, width, height } = range.getBoundingClientRect()
     return { x, y, width, height }
-  })
+  }, words[2])
 }
 
 export async function captureFilm(film: Film, root: string, assets: string): Promise<Capture> {
@@ -144,11 +156,15 @@ export async function captureFilm(film: Film, root: string, assets: string): Pro
             ? `Read "${step.read.name}": ${step.read.selector}`
             : 'css' in step
               ? 'Adjust the page for the capture'
-              : describeStep(step)
+              : 'viewport' in step
+                ? 'Change the screen size'
+                : describeStep(step)
       console.info(`  ${i + 1}. ${what}`)
       try {
         if ('css' in step) {
           await tab.addStyleTag({ content: step.css })
+        } else if ('viewport' in step) {
+          await tab.setViewportSize(viewportOf({ ...spec, viewport: step.viewport }))
         } else if ('read' in step) {
           const text = await tab.locator(step.read.selector).first().innerText()
           const all = text.replace(/\s+/g, ' ').trim()

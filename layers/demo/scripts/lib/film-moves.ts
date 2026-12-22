@@ -161,7 +161,8 @@ export class FilmMoves {
   /** The cursor comes in from the lower right and presses `box` at `t`. */
   press(cursor: string, box: Rect, t: number): this {
     const { width, height } = this.data
-    const spot = { x: box.x + box.width * 0.55, y: box.y + box.height * 0.5 }
+    // Low and to the right, so the button's own word stays readable.
+    const spot = { x: box.x + box.width * 0.82, y: box.y + box.height * 0.68 }
     this.timeline.fromTo(
       cursor,
       { x: width * 0.94, y: height * 1.05 },

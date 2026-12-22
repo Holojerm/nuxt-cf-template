@@ -55,7 +55,7 @@ const BASE_CSS = `
 * { margin: 0; box-sizing: border-box; }
 #root { position: relative; overflow: hidden; }
 #root section { position: absolute; inset: 0; overflow: hidden; }
-#root img { display: block; }
+:where(#root) img { display: block; }
 .line { display: block; overflow: hidden; padding: 0.1em 0.06em 0.22em; margin: -0.1em -0.06em -0.22em; white-space: nowrap; }
 .line > span { display: inline-block; }
 `
