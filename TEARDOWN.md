@@ -311,7 +311,8 @@ account that only ever used a magic link has no password: "Forgot password" sets
 
 Nothing in the app depends on it — it is a second Worker that reads the same D1.
 
-1. `rm -rf mcp/`
+1. `rm -rf mcp/ layers/evals/ evals/` (the evals only test this worker), and delete
+   `.claude/docs/evals.md` with its row in `AGENTS.md`.
 2. Delete [`server/api/mcp/connect-code.post.ts`](server/api/mcp/connect-code.post.ts),
    [`server/utils/mcp-connect.ts`](server/utils/mcp-connect.ts),
    [`app/pages/auth/mcp.vue`](app/pages/auth/mcp.vue), `test/mcp-signin.test.ts` and

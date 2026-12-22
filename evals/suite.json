@@ -1,0 +1,21 @@
+{
+  "user": "4b1f7c52-90de-4a63-8a5e-2f6c1d7e9b04",
+  "vars": {},
+  "credentials": {
+    "subscription": "op://Agents/Claude eval runner token/credential",
+    "api-key": "op://Agents/Claude eval api key/credential"
+  },
+  "listing": {
+    "identify-the-connected-account": { "forbidden": ["send_feedback"] },
+    "check-the-subscription": { "forbidden": ["send_feedback"] },
+    "send-feedback-to-the-developer": {
+      "database": [
+        {
+          "sql": "SELECT count(*) AS total FROM feedback WHERE path LIKE 'mcp:%'",
+          "rows": [{ "total": 1 }]
+        }
+      ]
+    }
+  },
+  "cases": []
+}
