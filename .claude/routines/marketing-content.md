@@ -3,15 +3,16 @@ schedule: "0 14 * * 4"
 model: sonnet
 connectors: [github]
 enabled: false
+tier: 2
 ---
 
 # Marketing Content
 
 ## Purpose
 
-Turn the week's real progress into publishable marketing material — changelog, social posts, and
-occasionally longer-form drafts — staged for the owner's review. Nothing is ever published
-directly.
+Turn the week's real progress into marketing material: changelog and social drafts staged for the
+owner's review, and at most one real still or clip of the product on its own site.
+`.claude/docs/content.md` says what is worth making and what to refuse.
 
 ## Instructions
 
@@ -37,6 +38,12 @@ directly.
 3. Ground everything in what actually shipped or measured — no invented metrics, testimonials,
    or "users love" claims (`_shared.md` rule: honest output). Match the product's existing voice
    if published copy exists in the repo.
-4. **Never publish, post, schedule, or email anything** — drafts in the review folder are the
-   only output.
-5. Journal per `_shared.md`, linking the draft folder.
+4. **Make at most one still or clip**, by following `/content`. Skip this step when nothing shipped
+   changes what a public page should show, or when a content PR from an earlier run is still open.
+   - With a tier-2 grant, mark the PR ready once you have looked at the result; it merges when its
+     checks pass. Without one, leave it a draft for the owner.
+   - If this machine cannot record (no `ffmpeg`, no Chromium, no way to seed the screen), commit
+     the spec alone in a draft PR and say what is missing. Never substitute a mock-up.
+5. **Never post, schedule, upload or email anything.** Drafts and that one PR are the only output.
+6. Journal per `_shared.md`, linking the draft folder and the PR. Name the page and the claim, or
+   write why nothing was worth making.

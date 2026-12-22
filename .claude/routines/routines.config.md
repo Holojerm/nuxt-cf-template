@@ -30,6 +30,7 @@ declared tier.
 | --- | --- | --- |
 | dependency-merge | 2 | 2026-11-07 |
 | pr-shepherd | 2 | 2026-11-23 |
+| marketing-content (real captures on the app's own site only) | 2 | 2026-12-21 |
 | template-sync | 2 | 2026-12-21 |
 
 ## Operator
