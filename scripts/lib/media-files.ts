@@ -149,8 +149,9 @@ function mp4Info(bytes: Uint8Array): MediaFileInfo {
   const moov = mp4Boxes(bytes).find((box) => box.type === 'moov')?.body
   if (!moov) throw new Error('MP4 has no moov box')
   const metadata = latin1.decode(moov)
-  // Where phones write coordinates: the QuickTime user-data atom, or its metadata key.
-  const hasLocation = metadata.includes('\u00a9xyz') || metadata.includes('location.ISO6709')
+  // The three places coordinates are written: QuickTime's `©xyz` atom, the 3GPP `loci` box
+  // (Android, ffmpeg), and a metadata key such as `com.apple.quicktime.location.ISO6709`.
+  const hasLocation = /\u00a9xyz|loci|location/.test(metadata)
   for (const trak of mp4Boxes(moov)) {
     if (trak.type !== 'trak') continue
     const tkhd = mp4Boxes(trak.body).find((box) => box.type === 'tkhd')?.body

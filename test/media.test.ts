@@ -54,7 +54,7 @@ const png = (width: number, height: number) =>
   )
 
 const box = (type: string, body: number[]) => [...u32(body.length + 8), ...chars(type), ...body]
-const mp4 = (width: number, height: number, { turned = false, location = false } = {}) => {
+const mp4 = (width: number, height: number, { turned = false, location = '' } = {}) => {
   const zeros = (n: number) => Array<number>(n).fill(0)
   const one = u32(65536)
   const none = u32(0)
@@ -62,7 +62,7 @@ const mp4 = (width: number, height: number, { turned = false, location = false }
     ? [none, one, none, u32(0xffff0000), none, none, none, none, u32(0x40000000)]
     : [one, none, none, none, one, none, none, none, u32(0x40000000)]
   const tkhd = [...zeros(40), ...matrix.flat(), ...u32(width * 65536), ...u32(height * 65536)]
-  const place = location ? box('udta', box('\u00a9xyz', chars('+40.7-074.0/'))) : []
+  const place = location ? box('udta', box(location, chars('+40.7-074.0/'))) : []
   return bytes(
     box('ftyp', chars('isom')),
     box('moov', [...box('trak', box('tkhd', tkhd)), ...place]),
@@ -96,7 +96,8 @@ describe('readMediaFile', () => {
     expect(readMediaFile(jpeg(1, 1, chars('<x exif:GPSLatitude="40,42N"/>'))).hasLocation).toBe(
       true,
     )
-    expect(readMediaFile(mp4(1, 1, { location: true })).hasLocation).toBe(true)
+    for (const location of ['\u00a9xyz', 'loci', 'com.apple.quicktime.location.ISO6709'])
+      expect(readMediaFile(mp4(1, 1, { location })).hasLocation).toBe(true)
   })
 
   it('does not mistake ordinary metadata for one', () => {
