@@ -30,7 +30,7 @@ bun layers/evals/scripts/evals.ts judge                               # is the j
 | `--max-usd`, `--max-tokens` | 5, 3000000 | All models together. No new run starts past either. Runs in flight finish, so a total can end slightly over |
 | `--timeout` | 180 | Seconds per reply |
 
-They cost tokens and vary between runs, so they are not in `bun run ci`. Run them by hand when a tool or its wording changes, and quote the counts before and after in the PR. On the Mac mini, not while a `mini-heavy-*` VM is up.
+They cost tokens and vary between runs, so they are not in `bun run ci`. Run them by hand when a tool or its wording changes, and quote the counts before and after in the PR. On the Mac mini, at most four runs at once across every session. While a `mini-heavy-*` VM is up, one at a time, taking turns through a lock: `lockf -k /tmp/holojerm-evals.lock bun layers/evals/scripts/evals.ts run --concurrency 1 …`, in batches of about ten minutes.
 
 Results go to `.evals/<timestamp>/`, which git ignores: `report.md`, `report.json`, `judgements.md` when the judge was asked anything, and two files per run: Claude Code's own output (`.jsonl`) and the conversation as numbered lines (`.txt`).
 
