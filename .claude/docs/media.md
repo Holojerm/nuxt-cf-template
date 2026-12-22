@@ -54,13 +54,13 @@ A photograph can carry the coordinates of the house it was taken in. The check f
 ## On a page
 
 ```vue
-<MediaImage name="plan-week-still" sizes="sm:100vw lg:512px" />
+<MediaImage name="plan-week-still" />
 <MediaVideo name="plan-week" />
 <MediaVideo name="plan-week" loop />
 ```
 
 - Names are typed from `media.json`, so an unknown one fails `bun run typecheck`.
-- `<MediaImage>` goes through `<NuxtImg>`. Add `eager` for an image visible without scrolling. With a `dark` variant, CSS picks the file, so nothing shifts when the colour mode changes.
+- `<MediaImage>` serves the file as it is, with a plain `<img>`, so it needs neither `@nuxt/image` nor Image Transformations on the zone. Save the file at twice the width it renders. Add `eager` for an image visible without scrolling. With a `dark` variant, CSS picks the file, so nothing shifts when the colour mode changes.
 - `<MediaVideo>` shows its poster and the browser's player. The video downloads when someone presses play.
 - `loop` is for a short silent clip. It plays while on screen and has a pause button. Under `prefers-reduced-motion` it stays on the poster until someone presses play.
 - Only what a page renders reaches the browser. `source` (prompts, names, consent) stays in the repo, which may itself be public.

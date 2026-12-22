@@ -11,8 +11,6 @@ defineOptions({ inheritAttrs: false })
 
 const { name, eager = false } = defineProps<{
   name: MediaImageName
-  /** How wide it renders, e.g. `sm:100vw lg:512px` (breakpoints: nuxt.config.ts › image.screens). */
-  sizes?: string
   /** For an image visible without scrolling. */
   eager?: boolean
 }>()
@@ -36,25 +34,18 @@ const variants = computed(() => {
 </script>
 
 <template>
-  <!-- Without `sizes` the file is already at its display size: a 2x candidate would only upscale it. -->
-  <NuxtImg
+  <!-- Not NuxtImg: the files are already small WebPs, and its resizer 404s on any zone
+       without Image Transformations. -->
+  <img
     v-for="variant in variants"
     :key="variant.src"
-    v-slot="{ src, imgAttrs }"
-    custom
     v-bind="$attrs"
-    :src="variant.src"
     :alt="asset.alt"
     :width="asset.width"
     :height="asset.height"
-    :sizes="sizes"
-    format="auto"
-    :densities="sizes ? undefined : '1x'"
     :loading="eager ? 'eager' : 'lazy'"
+    :src="variant.src"
+    class="h-auto max-w-full"
     :class="variant.class"
-  >
-    <!-- `custom` only to drop the inline onerror NuxtImg renders on the server, which the CSP
-         blocks and reports on every page load. -->
-    <img v-bind="{ ...imgAttrs, onerror: undefined }" :src="src" :alt="asset.alt" />
-  </NuxtImg>
+  />
 </template>
