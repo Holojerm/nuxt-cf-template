@@ -7,6 +7,8 @@
 // Dev-only — stripped from production routes by the `pages:extend` hook in
 // nuxt.config.ts, so it never ships to users.
 
+import { mediaImages, mediaVideos, type MediaImageName, type MediaVideoName } from '#build/media'
+
 // Literal class strings: Tailwind scans source text, so `bg-clay-${n}` would
 // generate nothing. Direct ramp access is exactly what design:check forbids in
 // app code — this page is the one legitimate exception, since its job is to
@@ -74,6 +76,9 @@ const brandAssets = [
   { src: '/apple-touch-icon.png', alt: 'Generated iOS home screen icon' },
   { src: '/og.png', alt: 'Generated social share image' },
 ]
+
+const imageNames = Object.keys(mediaImages) as MediaImageName[]
+const videoNames = Object.keys(mediaVideos) as MediaVideoName[]
 
 const semanticColors = [
   'primary',
@@ -356,6 +361,25 @@ useSeo({
           <UButton variant="outline">Focusable button</UButton>
           <UInput placeholder="Focusable input" />
           <a href="#" class="text-primary underline underline-offset-4">Focusable link</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Media ─────────────────────────────────────────────────────── -->
+    <section class="space-y-6">
+      <h2 class="text-2xl text-highlighted">Media</h2>
+      <p v-if="!imageNames.length && !videoNames.length" class="text-muted">
+        Everything in <code class="text-default">media.json</code> shows here. It lists nothing yet.
+      </p>
+      <div v-for="name in imageNames" :key="name" class="space-y-2">
+        <h3 class="text-lg text-highlighted">{{ name }}</h3>
+        <MediaImage :name="name" class="rounded border border-default" />
+      </div>
+      <div v-for="name in videoNames" :key="name" class="space-y-2">
+        <h3 class="text-lg text-highlighted">{{ name }}: player, then loop</h3>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <MediaVideo :name="name" />
+          <MediaVideo :name="name" loop />
         </div>
       </div>
     </section>
