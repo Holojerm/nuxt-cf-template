@@ -10,6 +10,9 @@
 
 import { z } from 'zod'
 
+import { CustomerSchema, type Customer } from './customer'
+import { QuestionSchema } from './judge'
+
 /**
  * No defaults here: they would survive `.partial()`-style merging and let a listing
  * override that sets one field silently empty the others. `complete()` adds them.
@@ -30,14 +33,17 @@ const ExpectSchema = z.strictObject({
       }),
     )
     .optional(),
+  /** Only what code cannot decide. Asked once every check above has passed. */
+  judge: z.array(QuestionSchema).optional(),
 })
 type PartialExpect = z.infer<typeof ExpectSchema>
 export type Expect = Required<PartialExpect>
 
 /** A case that checks nothing would pass every time, so it is refused. */
 function complete(id: string, given: PartialExpect): Expect {
-  const expect = { tools: [], inOrder: false, forbidden: [], database: [], ...given }
-  if (!expect.tools.length && !expect.forbidden.length && !expect.database.length)
+  const expect = { tools: [], inOrder: false, forbidden: [], database: [], judge: [], ...given }
+  const { tools, forbidden, database, judge } = expect
+  if (![tools, forbidden, database, judge].some((checks) => checks.length))
     throw new Error(`Eval case ${id} checks nothing`)
   return expect
 }
@@ -56,7 +62,15 @@ export const SuiteSchema = z.strictObject({
   /** Extra expectations for a listing case, by its id. */
   listing: z.record(CaseId, ExpectSchema).default({}),
   cases: z
-    .array(z.strictObject({ id: CaseId, prompt: z.string().min(1), expect: ExpectSchema }))
+    .array(
+      z.strictObject({
+        id: CaseId,
+        prompt: z.string().min(1),
+        /** Someone to carry on the chat after `prompt`. Without one the run is a single message. */
+        customer: CustomerSchema.optional(),
+        expect: ExpectSchema,
+      }),
+    )
     .default([]),
 })
 export type Suite = z.infer<typeof SuiteSchema>
@@ -74,6 +88,7 @@ const ListingCasesSchema = z.object({
 export interface EvalCase {
   id: string
   prompt: string
+  customer?: Customer | undefined
   expect: Expect
 }
 
