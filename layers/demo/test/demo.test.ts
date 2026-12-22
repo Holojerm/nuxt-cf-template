@@ -50,6 +50,13 @@ describe('parseSpec', () => {
     ).toHaveLength(1)
   })
 
+  it("signs in at the template's dev shortcut unless the spec names the app's own", () => {
+    const auth = { kind: 'dev', email: 'demo@example.com' }
+    expect(parseSpec({ ...minimal, auth }).auth).toMatchObject({ path: '/api/auth/dev' })
+    const own = { ...auth, path: '/api/auth/dev-login' }
+    expect(parseSpec({ ...minimal, auth: own }).auth).toMatchObject({ path: own.path })
+  })
+
   it('describes each step for the shot list', () => {
     expect(describeStep({ chat: { prompt: 'Plan my week', tools: ['get_plan'] } })).toBe(
       'Send "Plan my week" and wait for the full reply (expect get_plan)',

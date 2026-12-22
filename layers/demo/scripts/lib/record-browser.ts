@@ -23,6 +23,20 @@ const CHAT_DEFAULTS = {
   custom: { composer: 'textarea', busy: '[aria-busy="true"]' },
 } as const
 
+/**
+ * Nuxt's dev server floats a warnings badge over every page, which no visitor ever sees and which
+ * can cover a button. Nuxt puts it back when it is removed, so it is hidden with CSS.
+ */
+function hideDevBadge(): void {
+  const add = () => {
+    const style = document.createElement('style')
+    style.textContent = 'nuxt-error-overlay-badge { display: none !important }'
+    document.documentElement.append(style)
+  }
+  if (document.documentElement) add()
+  else document.addEventListener('DOMContentLoaded', add, { once: true })
+}
+
 export const expandHome = (path: string) =>
   path.startsWith('~/') ? join(homedir(), path.slice(2)) : path
 
@@ -59,15 +73,17 @@ async function openContext(
     ...options,
     ...(storageState ? { storageState } : {}),
   })
-  if (spec.auth?.kind === 'dev') {
-    if (!spec.baseUrl) throw new Error('auth.kind "dev" needs baseUrl')
-    const response = await context.request.post(new URL('/api/auth/dev', spec.baseUrl).href, {
-      data: { email: spec.auth.email, name: spec.auth.name ?? 'Demo' },
-    })
-    if (!response.ok())
-      throw new Error(`dev sign-in failed: ${response.status()} (is this a local dev server?)`)
-  }
   return { context, close: () => browser.close() }
+}
+
+async function devSignIn(context: BrowserContext, spec: Spec): Promise<void> {
+  if (spec.auth?.kind !== 'dev') return
+  if (!spec.baseUrl) throw new Error('auth.kind "dev" needs baseUrl')
+  const response = await context.request.post(new URL(spec.auth.path, spec.baseUrl).href, {
+    data: { email: spec.auth.email, name: spec.auth.name ?? 'Demo' },
+  })
+  if (!response.ok())
+    throw new Error(`dev sign-in failed: ${response.status()} (is this a local dev server?)`)
 }
 
 async function glide(page: Page, target: Locator, steps: number): Promise<Rect> {
@@ -150,7 +166,9 @@ export async function recordBrowser(spec: Spec, root: string, runDir: string): P
   const events: TimelineEvent[] = []
   const stills: Still[] = []
   try {
+    await devSignIn(context, spec)
     await context.addInitScript(cursorScript)
+    await context.addInitScript(hideDevBadge)
     const page = context.pages()[0] ?? (await context.newPage())
     const viewport = viewportOf(spec)
     const size = { width: viewport.width * spec.scale, height: viewport.height * spec.scale }

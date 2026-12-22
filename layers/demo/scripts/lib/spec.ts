@@ -128,8 +128,15 @@ const ChatUiSchema = z
   .strict()
 
 const AuthSchema = z.discriminatedUnion('kind', [
-  // Local dev only: the template's POST /api/auth/dev shortcut.
-  z.object({ kind: z.literal('dev'), email: z.email(), name: z.string().optional() }).strict(),
+  // Local dev only: the template's POST /api/auth/dev shortcut, or a fork's own at `path`.
+  z
+    .object({
+      kind: z.literal('dev'),
+      email: z.email(),
+      name: z.string().optional(),
+      path: z.string().startsWith('/').default('/api/auth/dev'),
+    })
+    .strict(),
   // A saved Playwright storage state (gitignored), made by `demo login`.
   z.object({ kind: z.literal('storageState'), path: z.string().min(1) }).strict(),
   // A persistent browser profile a person signed in to once with `demo login`.
