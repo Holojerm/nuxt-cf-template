@@ -19,6 +19,9 @@ emails/.maizzle
 # Demo video runs (layers/demo): frames, raw captures and rendered files
 .demo/
 
+# Generated media nobody has looked at yet (scripts/media-generate.ts)
+.media-review/
+
 # Node
 node_modules
 
