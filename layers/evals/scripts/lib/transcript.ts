@@ -89,7 +89,7 @@ function problemOf(
   if (init.model !== expected.model) return `Ran on ${init.model}, not ${expected.model}`
   if (!result) return 'The run ended without a result'
   if (result.is_error || result.subtype !== 'success')
-    return `Claude Code reported ${result.subtype}: ${(result.result ?? result.errors?.join('; ') ?? '').slice(0, 300)}`
+    return `Claude Code stopped (${result.subtype === 'success' ? 'API error' : result.subtype}): ${(result.result ?? result.errors?.join('; ') ?? '').slice(0, 300)}`
   if (result.permission_denials?.length) return 'Claude Code refused a tool call'
   return null
 }

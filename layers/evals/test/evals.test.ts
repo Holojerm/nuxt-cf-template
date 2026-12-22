@@ -293,6 +293,11 @@ describe('summarize', () => {
     expect(read(lines as object[]).problem).toBeTruthy()
   })
 
+  it('says what the API refused, though Claude Code calls that run a success', () => {
+    const refused = { ...result, is_error: true, result: 'Invalid API key' }
+    expect(read([init, refused]).problem).toBe('Claude Code stopped (API error): Invalid API key')
+  })
+
   it('allows tool search only when the run asked for it', () => {
     const lines = [{ ...init, tools: [...init.tools, 'ToolSearch'] }, result]
     expect(read(lines).problem).toMatch(/ToolSearch/)
