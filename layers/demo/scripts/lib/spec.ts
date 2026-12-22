@@ -24,6 +24,9 @@ export const VIEWPORTS = {
 
 const selector = z.string().min(1)
 
+/** File-safe names for stills and published media: `plan-week`. */
+export const ASSET_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
 // Every step may carry a caption, shown from the moment the step starts until
 // the next caption (or `captionMs`). A step with only a caption is a title beat.
 const base = {
@@ -35,13 +38,20 @@ const base = {
   do: z.string().optional(),
 }
 
+// Steps the camera can go to: a scale for this step, or false to stay wide.
+// Clicks, typing and chat zoom on their own; a hover only when it says a scale.
+const aimed = {
+  ...base,
+  zoom: z.union([z.literal(false), z.number().min(1).max(4)]).optional(),
+}
+
 export const StepSchema = z.union([
   z.object({ ...base, goto: z.string().min(1) }).strict(),
-  z.object({ ...base, click: selector }).strict(),
-  z.object({ ...base, hover: selector }).strict(),
+  z.object({ ...aimed, click: selector }).strict(),
+  z.object({ ...aimed, hover: selector }).strict(),
   z
     .object({
-      ...base,
+      ...aimed,
       type: z.object({ into: selector, text: z.string(), clear: z.boolean().optional() }).strict(),
     })
     .strict(),
@@ -71,13 +81,27 @@ export const StepSchema = z.union([
     })
     .strict(),
   z.object({ ...base, pause: z.number().int().positive() }).strict(),
+  // A 2x still of the page, or of one element, without the drawn cursor. `dark`
+  // takes the same moment in light and in dark mode. Browser mode only.
+  z
+    .object({
+      ...base,
+      shot: z
+        .object({
+          name: z.string().regex(ASSET_NAME, 'lowercase words joined by hyphens'),
+          selector: selector.optional(),
+          dark: z.boolean().optional(),
+        })
+        .strict(),
+    })
+    .strict(),
   // A message to a chat UI (ChatGPT, Claude) that has the app connected as an
   // MCP server. Browser mode types and sends it and waits for the reply; screen
   // mode lists it for the driver. `tools` and `expected` come from
   // mcp/listing.json and are shown to the driver, never typed.
   z
     .object({
-      ...base,
+      ...aimed,
       chat: z
         .object({
           prompt: z.string().min(1),
@@ -117,6 +141,30 @@ const AuthSchema = z.discriminatedUnion('kind', [
     })
     .strict(),
 ])
+
+const CameraSchema = z
+  .object({
+    scale: z.number().min(1).max(4).default(1.8),
+    inMs: z.number().int().min(200).default(850),
+    outMs: z.number().int().min(200).default(1000),
+    // How long to stay after the action, so its result can be seen.
+    holdMs: z.number().int().nonnegative().default(1200),
+  })
+  .strict()
+export type Camera = z.infer<typeof CameraSchema>
+
+const FrameSchema = z
+  .object({
+    // Space around the recording, as a share of the video's short side.
+    inset: z.number().min(0.01).max(0.25).default(0.06),
+    // Corner radius in pixels of a 1080-pixel short side.
+    radius: z.number().min(0).max(80).default(18),
+    shadow: z.boolean().default(true),
+    // Which brand color is behind it (BRAND_OG_COLORS).
+    background: z.enum(['ground', 'mark', 'ink', 'muted']).default('ground'),
+  })
+  .strict()
+export type FrameStyle = z.infer<typeof FrameSchema>
 
 export const SpecSchema = z
   .object({
@@ -163,11 +211,34 @@ export const SpecSchema = z
     // The honesty line on the closing card. Render fills in a default that says
     // what the video is (a recording of the live product) and what was added.
     disclosure: z.string().max(200).optional(),
-    presets: z.array(z.string()).min(1).default(['review']),
+    // Zoom toward clicks and typing, and draw the recording inset on the brand
+    // background. Both are off unless the block is there; `{}` takes the defaults.
+    camera: CameraSchema.optional(),
+    frame: FrameSchema.optional(),
+    // Sound, from the video's first frame. The narration is a file a person
+    // recorded, never synthetic speech. Paths are from the app's root.
+    narration: z.string().min(1).optional(),
+    music: z
+      .object({ file: z.string().min(1), gainDb: z.number().min(-60).max(0).default(-16) })
+      .strict()
+      .optional(),
+    // Omitted: `review`, or none for a spec that is only stills (stillsOnly).
+    presets: z.array(z.string()).optional(),
     steps: z.array(StepSchema).min(1),
   })
   .strict()
-export type Spec = z.infer<typeof SpecSchema>
+type Parsed = z.infer<typeof SpecSchema>
+export type Spec = Omit<Parsed, 'presets'> & { presets: string[] }
+
+/** Shots and nothing written for a viewer: no captions, no cards. */
+function stillsOnly(spec: Parsed): boolean {
+  return (
+    spec.steps.some((step) => 'shot' in step) &&
+    !spec.steps.some((step) => step.caption) &&
+    !spec.intro &&
+    !spec.outro
+  )
+}
 
 export function parseSpec(input: unknown): Spec {
   const result = SpecSchema.safeParse(input)
@@ -177,7 +248,19 @@ export function parseSpec(input: unknown): Spec {
     )
     throw new Error(`Invalid demo spec:\n${lines.join('\n')}`)
   }
-  const spec = result.data
+  const spec = {
+    ...result.data,
+    presets: result.data.presets ?? (stillsOnly(result.data) ? [] : ['review']),
+  }
+  const shots = spec.steps.flatMap((step) => ('shot' in step ? [step.shot.name] : []))
+  if (!spec.presets.length && !shots.length)
+    throw new Error('Invalid demo spec:\n  presets: name one, or add a shot step')
+  if (new Set(shots).size !== shots.length)
+    throw new Error('Invalid demo spec:\n  steps: two shots have the same name')
+  if (spec.capture === 'screen' && (shots.length || spec.camera))
+    throw new Error(
+      'Invalid demo spec:\n  capture: shots and the camera need browser mode, which knows the page',
+    )
   if (spec.capture === 'browser') {
     const relative = spec.steps.some((step) => 'goto' in step && step.goto.startsWith('/'))
     if (relative && !spec.baseUrl)
@@ -205,6 +288,8 @@ export function describeStep(step: Step): string {
   if ('scroll' in step)
     return 'by' in step.scroll ? `Scroll ${step.scroll.by}px` : `Scroll to ${step.scroll.to}`
   if ('pause' in step) return `Pause ${step.pause} ms`
+  if ('shot' in step)
+    return `Still "${step.shot.name}" of ${step.shot.selector ?? 'the page'}${step.shot.dark ? ', light and dark' : ''}`
   if ('chat' in step) {
     const tools = step.chat.tools?.length ? ` (expect ${step.chat.tools.join(', ')})` : ''
     return `Send "${step.chat.prompt}" and wait for the full reply${tools}`

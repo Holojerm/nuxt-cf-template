@@ -124,13 +124,55 @@ export function fitFilter(preset: Preset, ground: string, input = 'in', output =
   ].join(';')
 }
 
+type Box = { x: number; y: number; width: number; height: number }
+
+/** Where a framed recording sits: centred, `inset` (a share of the short side) from the nearest edges. */
+export function frameRect(
+  preset: Preset,
+  inset: number,
+  recorded: { width: number; height: number },
+): Box {
+  const margin = Math.min(preset.width, preset.height) * inset
+  const scale = Math.min(
+    (preset.width - 2 * margin) / recorded.width,
+    (preset.height - 2 * margin) / recorded.height,
+  )
+  const even = (n: number) => Math.round(n / 2) * 2
+  const width = even(recorded.width * scale)
+  const height = even(recorded.height * scale)
+  return {
+    x: even((preset.width - width) / 2),
+    y: even((preset.height - height) / 2),
+    width,
+    height,
+  }
+}
+
+/**
+ * The framed counterpart of `fitFilter`. The mat (input `mat`) goes over the
+ * video: background and shadow, with a round-cornered hole the video shows
+ * through, so the video itself needs no alpha.
+ */
+export function frameFilter(
+  preset: Preset,
+  hole: Box,
+  mat: number,
+  input = 'in',
+  output = 'out',
+): string {
+  return [
+    `[${input}]scale=${hole.width}:${hole.height}:flags=lanczos,pad=${preset.width}:${preset.height}:${hole.x}:${hole.y},setsar=1[inset]`,
+    `[inset][${mat}:v]overlay=0:0:format=auto,format=yuv420p[${output}]`,
+  ].join(';')
+}
+
 /** Encoder arguments every preset shares: H.264 High, yuv420p, moov atom first. */
-export function encodeArgs(preset: Preset): string[] {
+export function encodeArgs(preset: Preset, sound = false): string[] {
   return [
     ...['-c:v', 'libx264', '-preset', 'slow', '-crf', String(preset.crf), '-profile:v', 'high'],
     ...['-pix_fmt', 'yuv420p', '-r', String(preset.fps), '-movflags', '+faststart'],
-    ...(preset.silentAudio
-      ? ['-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-shortest']
+    ...(sound || preset.silentAudio
+      ? ['-c:a', 'aac', '-b:a', sound ? '192k' : '128k', '-ar', '48000', '-shortest']
       : ['-an']),
   ]
 }
