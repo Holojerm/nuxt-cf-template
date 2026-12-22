@@ -18,6 +18,7 @@
 // report.json and one transcript per run. Exits 1 when a run could not be graded; a low
 // score is a result, not a failure of the command.
 
+import { spawnSync } from 'node:child_process'
 import {
   copyFileSync,
   existsSync,
@@ -30,12 +31,14 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 
 import { killSessions, runClaude } from './lib/claude'
-import { CREDENTIALS, readCredential, type CredentialKind } from './lib/credential'
+import { CREDENTIALS, type CredentialKind } from './lib/credential'
 import { grade, type Row } from './lib/graders'
-import { connect } from './lib/oauth'
+import { connect, type SigninSeam } from './lib/oauth'
+import { readCredential } from './lib/read-credential'
 import { capReached, renderReport, type Report, type RunResult } from './lib/report'
 import { casesOf, SuiteSchema, type EvalCase } from './lib/suite'
 import { summarize } from './lib/transcript'
@@ -146,6 +149,11 @@ async function main(): Promise<void> {
       vars: suite.vars,
       seed: readFileSync(join(ROOT, 'evals/seed.sql'), 'utf8'),
     })
+    // Loaded by path, not imported: mcp/ is its own TypeScript project, with Workers
+    // types this one does not have.
+    const { hashConnectCode } = (await import(
+      pathToFileURL(join(ROOT, 'mcp/src/signin.ts')).href
+    )) as Pick<SigninSeam, 'hashConnectCode'>
     const results: RunResult[] = []
     let claudeVersion = ''
 
@@ -162,7 +170,12 @@ async function main(): Promise<void> {
       let worker: Awaited<ReturnType<typeof startWorker>> | undefined
       try {
         worker = await startWorker(prepared, runDir)
-        const token = await connect(worker.origin, suite.user, worker.db, 'Claude')
+        const token = await connect(
+          worker.origin,
+          suite.user,
+          { openDb: worker.db, hashConnectCode },
+          'Claude',
+        )
         const spent = results.reduce((sum, r) => sum + r.costUsd, 0)
         const session = await runClaude(
           {
@@ -188,7 +201,7 @@ async function main(): Promise<void> {
 
         const db = worker.db(true)
         try {
-          result.checks = grade(c.expect, summary.calls, (sql) => db.query(sql).all() as Row[])
+          result.checks = grade(c.expect, summary.calls, (sql) => db.prepare(sql).all() as Row[])
         } finally {
           db.close()
         }
@@ -229,9 +242,7 @@ async function main(): Promise<void> {
     results.sort((a, b) => a.case.localeCompare(b.case) || a.run - b.run)
 
     const git = (...args: string[]) =>
-      Bun.spawnSync(['git', ...args], { cwd: ROOT })
-        .stdout.toString()
-        .trim()
+      spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' }).stdout.trim()
     const report: Report = {
       startedAt,
       commit:

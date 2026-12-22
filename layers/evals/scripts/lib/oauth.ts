@@ -6,9 +6,8 @@
 // database. Everything after that is the flow a real client goes through, so a
 // broken sign-in shows up as an error in every run.
 
-import type { Database } from 'bun:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
 
-import { hashConnectCode } from '../../../../mcp/src/signin'
 import { assertLocalUrl } from './local-url'
 
 const REDIRECT_URI = 'http://127.0.0.1/callback'
@@ -31,15 +30,30 @@ const cookiesOf = (response: Response) =>
     .map((c) => c.split(';')[0]!)
     .join('; ')
 
+export interface SigninSeam {
+  openDb: () => DatabaseSync
+  /** The worker's own hash for a connect code (mcp/src/signin.ts). */
+  hashConnectCode: (code: string, requestId: string) => Promise<string>
+}
+
 /** What the app's /auth/mcp page does once someone is signed in. */
-async function writeConnectCode(db: Database, userId: string, requestId: string): Promise<string> {
+async function writeConnectCode(
+  { openDb, hashConnectCode }: SigninSeam,
+  userId: string,
+  requestId: string,
+): Promise<string> {
   const code = crypto.randomUUID().toUpperCase()
   const now = Math.floor(Date.now() / 1000)
-  db.run(
-    `INSERT INTO mcp_connect_codes (id, user_id, code_hash, expires_at, created_at, updated_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?5)`,
-    [crypto.randomUUID(), userId, await hashConnectCode(code, requestId), now + 600, now],
-  )
+  const hash = await hashConnectCode(code, requestId)
+  const db = openDb()
+  try {
+    db.prepare(
+      `INSERT INTO mcp_connect_codes (id, user_id, code_hash, expires_at, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?5)`,
+    ).run(crypto.randomUUID(), userId, hash, now + 600, now)
+  } finally {
+    db.close()
+  }
   return code
 }
 
@@ -47,7 +61,7 @@ async function writeConnectCode(db: Database, userId: string, requestId: string)
 export async function connect(
   workerOrigin: string,
   userId: string,
-  openDb: () => Database,
+  seam: SigninSeam,
   clientName: string,
 ): Promise<string> {
   const { origin } = assertLocalUrl(workerOrigin)
@@ -85,8 +99,7 @@ export async function connect(
   if (!requestId) throw new Error('OAuth authorize: no request id in the redirect to the app')
   const signinCookie = cookiesOf(started)
 
-  const db = openDb()
-  const connectCode = await writeConnectCode(db, userId, requestId).finally(() => db.close())
+  const connectCode = await writeConnectCode(seam, userId, requestId)
 
   const callback = `${origin}/authorize/callback`
   const consent = await must(

@@ -5,15 +5,15 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { claudeArgs, mcpConfig } from '../scripts/lib/claude'
 import { toCredential } from '../scripts/lib/credential'
 import { grade } from '../scripts/lib/graders'
 import { assertLocalUrl } from '../scripts/lib/local-url'
 import { connect } from '../scripts/lib/oauth'
 import { capReached, countOf, renderReport, type RunResult } from '../scripts/lib/report'
+import { claudeArgs, mcpConfig } from '../scripts/lib/session'
 import { casesOf, SuiteSchema } from '../scripts/lib/suite'
 import { summarize } from '../scripts/lib/transcript'
-import { evalWorkerConfig } from '../scripts/lib/worker-config'
+import { evalWorkerConfig, parseJsonc } from '../scripts/lib/worker-config'
 import { guardFetch, install, leakedVars } from '../worker/guard'
 
 const PRODUCTION = 'https://mcp.example.com'
@@ -42,7 +42,9 @@ describe('a production URL', () => {
   it('is refused before sign-in makes a request or opens a database', async () => {
     const fetched = vi.spyOn(globalThis, 'fetch')
     const openDb = vi.fn()
-    await expect(connect(PRODUCTION, 'user', openDb, 'Claude')).rejects.toThrow(/this machine/)
+    await expect(
+      connect(PRODUCTION, 'user', { openDb, hashConnectCode: vi.fn() }, 'Claude'),
+    ).rejects.toThrow(/this machine/)
     expect(fetched).not.toHaveBeenCalled()
     expect(openDb).not.toHaveBeenCalled()
   })
@@ -118,6 +120,11 @@ describe('the worker an eval starts', () => {
     expect(database).toBe('my-app-db')
     expect(main).toBe('/app/mcp/src/index.ts')
     expect(config.main).toBe('/tmp/entry.ts')
+  })
+
+  it('is read from JSON with comments, without touching what is inside a string', () => {
+    const text = '{ // note\n "url": "https://a.test/*x*/,}", /* "k": 1, */ "list": [1, 2,],\n}'
+    expect(parseJsonc(text)).toEqual({ url: 'https://a.test/*x*/,}', list: [1, 2] })
   })
 
   it('takes a var from the suite, but not a live key or a public URL', () => {

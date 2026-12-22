@@ -12,6 +12,14 @@ import { assertLocalUrl } from './local-url'
 
 type Json = Record<string, unknown>
 
+/** JSON with comments and trailing commas. A string is matched first, so one holding `//` survives. */
+export function parseJsonc(text: string): Json {
+  const plain = text
+    .replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '$1')
+    .replace(/("(?:\\.|[^"\\])*")|,(?=\s*[}\]])/g, '$1')
+  return JSON.parse(plain) as Json
+}
+
 /** Copied as they are: how the code is built and which local classes it has. */
 const KEPT = ['compatibility_date', 'compatibility_flags', 'rules', 'define', 'migrations'] as const
 /** Bindings Wrangler simulates on disk, with the keys that name them and nothing else. */

@@ -5,15 +5,28 @@
 // login, finds no `.dev.vars`, and could not reach a remote binding if one slipped
 // through worker-config.ts.
 
-import { Database } from 'bun:sqlite'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import {
+  closeSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
+import { createServer, type AddressInfo } from 'node:net'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
 
 import { BLOCKED } from '../../worker/guard'
-import { evalWorkerConfig, type EvalWorkerConfig } from './worker-config'
+import { evalWorkerConfig, parseJsonc, type EvalWorkerConfig } from './worker-config'
 
 const READY_TIMEOUT_MS = 90_000
-const LAYER = join(import.meta.dir, '../..')
+const LAYER = fileURLToPath(new URL('../..', import.meta.url))
 
 export interface PreparedWorker extends EvalWorkerConfig {
   wrangler: string
@@ -26,7 +39,7 @@ export interface PreparedWorker extends EvalWorkerConfig {
 export interface RunningWorker {
   origin: string
   /** Read or write the run's own database while the worker is up. */
-  db: (readonly?: boolean) => Database
+  db: (readOnly?: boolean) => DatabaseSync
   /** Hosts the worker tried to reach and was refused. */
   blocked: () => string[]
   stop: () => Promise<void>
@@ -68,10 +81,7 @@ export async function prepareWorker(
   const home = join(work, 'home')
   mkdirSync(home, { recursive: true })
 
-  const source = Bun.JSONC.parse(readFileSync(join(mcpDir, 'wrangler.jsonc'), 'utf8')) as Record<
-    string,
-    unknown
-  >
+  const source = parseJsonc(readFileSync(join(mcpDir, 'wrangler.jsonc'), 'utf8'))
   const derived = evalWorkerConfig(source, {
     mcpDir,
     entry,
@@ -94,20 +104,20 @@ export { default } from ${JSON.stringify(derived.main)}
 `,
   )
 
-  const migrate = Bun.spawnSync(
+  const migrate = spawnSync(
+    wrangler,
     [
-      wrangler,
       ...['d1', 'migrations', 'apply', derived.database, '--local'],
       ...['--persist-to', storage, '-c', configFile],
     ],
-    { cwd: work, env: cleanEnv(home), stdout: 'pipe', stderr: 'pipe' },
+    { cwd: work, env: cleanEnv(home), encoding: 'utf8' },
   )
-  if (migrate.exitCode !== 0)
+  if (migrate.status !== 0)
     throw new Error(`Local migrations failed:\n${migrate.stdout}${migrate.stderr}`)
 
-  const db = new Database(databaseFile(storage))
+  const db = new DatabaseSync(databaseFile(storage))
   try {
-    db.run('PRAGMA foreign_keys = ON')
+    db.exec('PRAGMA foreign_keys = ON')
     db.exec(opts.seed)
   } finally {
     db.close()
@@ -115,10 +125,14 @@ export { default } from ${JSON.stringify(derived.main)}
   return { ...derived, wrangler, configFile, storage, home }
 }
 
-function freePort(): number {
-  const server = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data() {} } })
-  const { port } = server
-  server.stop(true)
+async function freePort(): Promise<number> {
+  const server = createServer()
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  const { port } = server.address() as AddressInfo
+  await new Promise((resolve) => server.close(resolve))
   return port
 }
 
@@ -143,34 +157,48 @@ export async function startWorker(
   const storage = join(runDir, 'storage')
   cpSync(prepared.storage, storage, { recursive: true })
   const log = join(runDir, 'worker.log')
-  const origin = `http://127.0.0.1:${freePort()}`
+  const origin = `http://127.0.0.1:${await freePort()}`
+  const inspectorPort = await freePort()
+  const logs = [log, `${log}.err`].map((file) => openSync(file, 'w'))
 
-  const child = Bun.spawn(
+  const child = spawn(
+    prepared.wrangler,
     [
-      prepared.wrangler,
       ...['dev', '-c', prepared.configFile, '--local', '--persist-to', storage],
-      ...['--ip', '127.0.0.1', '--port', new URL(origin).port, '--inspector-port', `${freePort()}`],
+      ...[
+        '--ip',
+        '127.0.0.1',
+        '--port',
+        new URL(origin).port,
+        '--inspector-port',
+        `${inspectorPort}`,
+      ],
       '--show-interactive-dev-session=false',
     ],
     {
       cwd: runDir,
       env: cleanEnv(prepared.home),
-      stdin: 'ignore',
-      stdout: Bun.file(log),
-      stderr: Bun.file(`${log}.err`),
+      stdio: ['ignore', logs[0], logs[1]],
       detached: true,
     },
   )
-  running.add(child.pid)
+  for (const fd of logs) closeSync(fd)
+  const exited = new Promise<void>((resolve) => {
+    child.once('exit', () => resolve())
+    child.once('error', () => resolve())
+  })
+  const { pid } = child
+  if (pid === undefined) throw new Error(`Could not start ${prepared.wrangler}`)
+  running.add(pid)
   const output = () =>
     [log, `${log}.err`].map((f) => (existsSync(f) ? readFileSync(f, 'utf8') : '')).join('\n')
   const stop = async () => {
-    killGroup(child.pid, 'SIGTERM')
-    const late = setTimeout(() => killGroup(child.pid, 'SIGKILL'), 5000)
-    await child.exited
+    killGroup(pid, 'SIGTERM')
+    const late = setTimeout(() => killGroup(pid, 'SIGKILL'), 5000)
+    await exited
     clearTimeout(late)
-    killGroup(child.pid, 'SIGKILL')
-    running.delete(child.pid)
+    killGroup(pid, 'SIGKILL')
+    running.delete(pid)
   }
 
   try {
@@ -185,7 +213,7 @@ export async function startWorker(
       if (response && response.status < 500) break
       if (Date.now() > deadline || output().includes('[evals] refusing to start'))
         throw new Error(`The worker did not start:\n${output().slice(-2000)}`)
-      await Bun.sleep(200)
+      await sleep(200)
     }
   } catch (error) {
     await stop()
@@ -194,9 +222,9 @@ export async function startWorker(
 
   return {
     origin,
-    db: (readonly = false) => {
-      const db = new Database(databaseFile(storage), readonly ? { readonly: true } : undefined)
-      db.run('PRAGMA busy_timeout = 5000')
+    db: (readOnly = false) => {
+      const db = new DatabaseSync(databaseFile(storage), { readOnly })
+      db.exec('PRAGMA busy_timeout = 5000')
       return db
     },
     blocked: () => [
