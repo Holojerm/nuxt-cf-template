@@ -42,6 +42,7 @@ const cheap = [
   'fleet:check',
   'crons:check',
   'routines:check',
+  'media:check',
   'methods:check',
   'mcp:check',
   'layers:check',

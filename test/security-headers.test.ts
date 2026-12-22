@@ -42,6 +42,13 @@ describe('the policy still permits what the vendors need', () => {
   })
 })
 
+describe('the policy still plays the app’s own video', () => {
+  it('lets same-origin video and captions load', () => {
+    // Both are media-src, which falls back to default-src while it is not named.
+    expect(directive('media-src') || directive('default-src')).toContain("'self'")
+  })
+})
+
 describe('the directives that make the policy worth having', () => {
   it('locks down the anti-bypass directives', () => {
     // script-src carries 'unsafe-inline'; these keep that from being a blank cheque.

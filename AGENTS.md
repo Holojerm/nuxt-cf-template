@@ -25,6 +25,7 @@ Read the row that matches what you are about to touch. Do not load them all.
 | [`.claude/docs/email.md`](.claude/docs/email.md) | Resend, the `EMAIL_QUEUE`, retry/dead-letter, notification decisions | Adding or changing any outbound email |
 | [`.claude/docs/seo.md`](.claude/docs/seo.md) | `useSeo()`, `publicPage` meta, structured data, the blog | Adding or editing a page, or writing in `content/blog/` |
 | [`.claude/docs/images.md`](.claude/docs/images.md) | `<NuxtImg>` at the edge vs. transforming a private R2 object in the Worker | Rendering any image, adding a thumbnail, or debugging a `/cdn-cgi/image/` 404 |
+| [`.claude/docs/media.md`](.claude/docs/media.md) | `media.json`, `<MediaImage>` and `<MediaVideo>`, location data in photographs, how MP4s answer range requests | Putting a screenshot, photograph or video on a page |
 | [`.claude/docs/brand.md`](.claude/docs/brand.md) | How every icon is generated from one `Logo.vue` | Redesigning the mark or fixing `brand:check` |
 | [`.claude/docs/agent-setup.md`](.claude/docs/agent-setup.md) | MCP servers, skills, slash commands, cloud routines | Configuring tooling, or setting up a fork |
 | [`.claude/docs/fleet.md`](.claude/docs/fleet.md) | `fleet.json`, `/api/status`, `/api/fleet`, the `ops_events` spool and fleet alerts | Touching the manifest, the status/fleet endpoints, or ops alerting |
@@ -90,6 +91,7 @@ restart. The rest are in [`.claude/docs/gotchas.md`](.claude/docs/gotchas.md).
 ├── shared/                 # Auto-imported in BOTH app/ and server/ (Nuxt 4 `shared/`)
 │   ├── types/              # Cross-cutting type augmentation (runtime config)
 │   └── utils/              # site.ts (URL identity), schema.ts (JSON-LD builders), fleet-manifest.ts (fleet.json shape)
+├── modules/                # Build-time Nuxt modules, loaded automatically — media.ts (media.json, MP4 ranges)
 ├── content/                # @nuxt/content sources — NOT scanned by Nuxt as app code
 │   └── blog/               # One markdown file per post; the filename is the URL
 ├── scripts/                # One-off scripts (bun seed, etc.)
@@ -102,6 +104,7 @@ restart. The rest are in [`.claude/docs/gotchas.md`](.claude/docs/gotchas.md).
 │                           # not in Workers Builds; that image can't launch Chromium) + mcp-publish.yml (MCP Registry, on main)
 │                           # + deploy.yml (CI and deploys for a fork Workers Builds cannot reach; off by default)
 ├── fleet.json              # How this app describes itself to the portfolio dashboard — see bun run fleet:check
+├── media.json              # Every still and clip in public/media, and where it came from — see bun run media:check
 ├── content.config.ts       # Blog collection + frontmatter schema
 ├── drizzle.config.ts       # Drizzle Kit config
 ├── nuxt.config.ts
@@ -248,6 +251,7 @@ bun run fleet:check   # Fail when fleet.json stops matching wrangler.toml (names
 bun run crons:check   # Fail when [triggers] crons and nitro.scheduledTasks disagree, or a task has no file
 bun run routines:check # Fail when a routine pins a model ID instead of a tier, or .claude/routines/models.json is malformed
 bun run routines:models # Compare models.json with the newest model per tier (frontier-terminal's catalog); --write moves them
+bun run media:check   # Fail when public/media and media.json disagree, or a file lacks alt text, a source, or carries GPS data
 bun run methods:check # Fail when a get/head/delete server route reads a request body (hangs on Workers)
 bun run mcp:check     # Fail when an MCP tool lacks a title or annotation hint, or mcp/listing.json contradicts the repo
 bun run forkless:check # Build forks without billing / referral / lifecycle email in a temp copy; the layer,
@@ -265,7 +269,7 @@ bun seed              # Seed dev DB via bun:sqlite (writes to .data/db/sqlite.db
 bun run rename <name> # Rewrite the `my-app` placeholder across wrangler.toml, package.json,
                       # .mcp.json.example, fleet.json and mcp/ (its listing included) — every occurrence, in one go
 bun run ci            # Every gate, concurrently (scripts/ci.ts): format (writes; checks in CI), email:build, lint,
-                      # design/brand/seo/fleet/crons/routines/methods/mcp, migrations:check (schema.ts vs migrations, expand-only),
+                      # design/brand/seo/fleet/crons/routines/media/methods/mcp, migrations:check (schema.ts vs migrations, expand-only),
                       # typecheck, test, build. Workers Builds runs this on non-production branches (the PR
                       # gate; production builds run the build only). NO browser suites: that image cannot
                       # launch Chromium (see Gotchas). CI_SERIAL=1 runs the gates one at a time.
