@@ -119,7 +119,7 @@
     "bun": ">=1.4",
     "node": ">=22.13.0"
   },
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.4.5",
   "patchedDependencies": {
     "@nuxthub/core@0.10.17": "patches/@nuxthub%2Fcore@0.10.17.patch",
     "nuxt-mcp@0.2.6": "patches/nuxt-mcp@0.2.6.patch"
