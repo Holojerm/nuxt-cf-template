@@ -1,11 +1,14 @@
-// Send one of the layer's links, and say what the route should do about a failure.
+// Send the layer's mail: its links, with what the route should do about a failure,
+// and the notice that an account has a new way in.
 
 import { db } from '@nuxthub/db'
 
 import { sendEmail } from '#server/utils/email'
 import { emailBranding } from '#server/utils/email-templates'
 import { logEvent } from '#server/utils/log'
-import { passwordResetEmail, verifyEmailEmail } from './credentials-emails'
+import { findUserById } from '#server/utils/users'
+import { passwordResetEmail, signInMethodAddedEmail, verifyEmailEmail } from './credentials-emails'
+import type { SignInMethod } from './credentials-emails'
 import { CREDENTIAL_TOKEN_TTL_SECONDS, discardCredentialToken } from './credentials-tokens'
 import type { CredentialTokenPurpose } from './credentials-tokens'
 
@@ -52,4 +55,20 @@ export async function sendCredentialLink(
   // A provider that rejected THIS address is not an outage: answer as if sent,
   // or the response says which addresses bounce.
   return { delivered: result.reason === 'rejected' }
+}
+
+/**
+ * Mail the account holder that a passkey or a first password was added, to the
+ * address on the account now rather than the one in the session. Await it, or
+ * the Worker may end first. Never throws: the method is already saved, and mail
+ * being down must not turn that into an error.
+ */
+export async function notifySignInMethodAdded(userId: string, method: SignInMethod): Promise<void> {
+  try {
+    const user = await findUserById(db, userId)
+    if (!user) return
+    await sendEmail({ to: user.email, ...signInMethodAddedEmail(emailBranding(), method) })
+  } catch (error) {
+    logEvent('error', 'credentials_notice_failed', { method, error: String(error) })
+  }
 }

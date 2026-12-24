@@ -21,7 +21,7 @@
 // the exception it was trying to record.
 import { db } from '@nuxthub/db'
 
-import { pathForLog, logEvent } from '../utils/log'
+import { pathForLog, logEvent, withoutParams } from '../utils/log'
 import { recordOpsEvent } from '../utils/ops'
 
 export default defineNitroPlugin((nitro) => {
@@ -33,10 +33,15 @@ export default defineNitroPlugin((nitro) => {
     if (status < 500) return
 
     const err = error as Error
+    // Without the values of a failed query: they can be somebody's words.
+    const message = withoutParams(err.message ?? '')
+    const stack = err.stack && withoutParams(err.stack)
     logEvent('error', 'server_error', {
       status,
-      message: err.message,
-      stack: err.stack, // Never event.path — the unsubscribe and magic-link routes carry a live
+      message,
+      // What D1 said. Drizzle's own message has the query and not the reason.
+      cause: err.cause instanceof Error ? err.cause.message : undefined,
+      stack, // Never event.path — the unsubscribe and magic-link routes carry a live
       // credential in their query string, and a 5xx is precisely when it is
       // still unspent. See server/utils/log.ts.
       path: pathForLog(requestPath),
@@ -45,7 +50,7 @@ export default defineNitroPlugin((nitro) => {
 
     await recordOpsEvent(db, {
       kind: 'server_error',
-      detail: `${status} ${err.message}`,
+      detail: `${status} ${message}`,
       path: pathForLog(requestPath),
     })
 
@@ -68,12 +73,12 @@ export default defineNitroPlugin((nitro) => {
         $exception_list: [
           {
             type: err.name || 'Error',
-            value: err.message,
+            value: message,
             mechanism: { handled: false, type: 'generic' },
-            stacktrace: err.stack ? { type: 'raw', frames: [{ raw: err.stack }] } : undefined,
+            stacktrace: stack ? { type: 'raw', frames: [{ raw: stack }] } : undefined,
           },
         ],
-        $exception_message: err.message,
+        $exception_message: message,
         $exception_type: err.name || 'Error',
         // Never event.path — the unsubscribe and magic-link routes carry a live
         // credential in their query string, and a 5xx is precisely when it is

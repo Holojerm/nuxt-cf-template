@@ -293,12 +293,31 @@ export async function checkRateLimit(
 }
 
 /**
- * The rate-limit bucket for a caller with no `identifier`: their IP, or one
- * shared `unknown` bucket so a header-stripping proxy fails closed into a
- * shared limit rather than open into none.
+ * What one caller holds of the address space. An IPv6 customer is handed a /64
+ * at least and may use any address in it, so counting single addresses would
+ * hand out a fresh budget per address; IPv4 callers count one by one.
+ * `::ffff:…` is an IPv4 address written as IPv6. Only rate limits use this:
+ * audit rows keep the whole address, hashed (`clientIpHash`).
+ */
+export function callerNetwork(ip: string): string {
+  if (!ip.includes(':') || /^::ffff:/i.test(ip)) return ip
+  const [head = '', tail] = ip.split('::')
+  const left = head ? head.split(':') : []
+  const right = tail ? tail.split(':') : []
+  const zeros = tail === undefined ? 0 : Math.max(0, 8 - left.length - right.length)
+  const groups = [...left, ...Array.from({ length: zeros }, () => '0'), ...right]
+  const network = groups.slice(0, 4).map((group) => Number.parseInt(group, 16).toString(16))
+  return `${network.join(':')}::/64`
+}
+
+/**
+ * The rate-limit bucket for a caller with no `identifier`: their IP (the /64 for
+ * IPv6), or one shared `unknown` bucket so a header-stripping proxy fails closed
+ * into a shared limit rather than open into none.
  */
 export function getClientIp(event: H3Event): string {
-  return clientIp(event) ?? 'unknown'
+  const ip = clientIp(event)
+  return ip ? callerNetwork(ip) : 'unknown'
 }
 
 /**
