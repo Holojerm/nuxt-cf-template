@@ -8,15 +8,17 @@
 
 import { env } from 'cloudflare:test'
 import { drizzle } from 'drizzle-orm/d1'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import WRANGLER_TOML from '../wrangler.toml?raw'
 import * as schema from '../server/db/schema'
 import {
+  callerNetwork,
   checkRateLimit,
   clearNativeLimitersForTest,
   consumeRateLimit,
   d1RateLimitStore,
+  getClientIp,
   getNativeLimiters,
   NATIVE_LIMITER,
   nativeFor,
@@ -389,5 +391,39 @@ describe('registerNativeLimiter', () => {
     registerNativeLimiter(GAME_CREATE)
     registerNativeLimiter(GAME_CREATE)
     expect(getNativeLimiters()).toHaveLength(2)
+  })
+})
+
+describe('who a caller is', () => {
+  it('is the whole address for IPv4', () => {
+    expect(callerNetwork('203.0.113.4')).toBe('203.0.113.4')
+    // The same thing written as IPv6: a shared `::/64` would count everyone as one.
+    expect(callerNetwork('::ffff:203.0.113.4')).toBe('::ffff:203.0.113.4')
+  })
+
+  it('is the /64 for IPv6, however the address is written', () => {
+    const network = '2001:db8:1:2::/64'
+    for (const address of [
+      '2001:db8:1:2::1',
+      '2001:db8:1:2:aaaa:bbbb:cccc:dddd',
+      '2001:0DB8:0001:0002:0:0:0:9',
+    ]) {
+      expect(callerNetwork(address)).toBe(network)
+    }
+    expect(callerNetwork('2001:db8:1:3::1')).not.toBe(network)
+    expect(callerNetwork('2001:db8::1')).toBe('2001:db8:0:0::/64')
+    expect(callerNetwork('::1')).toBe('0:0:0:0::/64')
+  })
+
+  it('is what getClientIp hands the limiter', () => {
+    vi.stubGlobal(
+      'getRequestHeader',
+      (event: { headers: Record<string, string> }, name: string) => event.headers[name],
+    )
+    const ip = (headers: Record<string, string>) => getClientIp({ headers } as never)
+    expect(ip({ 'cf-connecting-ip': '2001:db8:1:2:3:4:5:6' })).toBe('2001:db8:1:2::/64')
+    expect(ip({ 'cf-connecting-ip': '203.0.113.4' })).toBe('203.0.113.4')
+    expect(ip({})).toBe('unknown')
+    vi.unstubAllGlobals()
   })
 })

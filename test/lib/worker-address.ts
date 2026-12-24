@@ -21,10 +21,11 @@ export const ADDRESS_HEADER = 'cf-connecting-ip'
 // so two runs inside a minute would otherwise share addresses. The runner asks
 // first (it imports playwright.config.ts) and the workers it starts inherit
 // the answer.
-const run = (process.env.E2E_RUN_ADDRESS ??= randomBytes(4).toString('hex'))
+const run = (process.env.E2E_RUN_ADDRESS ??= randomBytes(2).toString('hex'))
 
 /**
- * `2001:db8:<run>::<worker>`, from the range kept for documentation. Read from
+ * `2001:db8:<run>:<worker>::1`, from the range kept for documentation. The worker
+ * is in the first half because the limiter counts an IPv6 caller by its /64. Read from
  * the environment, so it is the same wherever it is asked in a worker process:
  * playwright.config.ts (which every worker imports again) and a worker-scoped
  * fixture alike. A worker replaced after a failure has a new index. The runner
@@ -33,7 +34,7 @@ const run = (process.env.E2E_RUN_ADDRESS ??= randomBytes(4).toString('hex'))
 export function workerAddress(): string {
   const index = process.env.TEST_WORKER_INDEX
   const worker = index === undefined ? 'ffff' : Number(index).toString(16)
-  return `2001:db8:${run.slice(0, 4)}:${run.slice(4)}::${worker}`
+  return `2001:db8:${run}:${worker}::1`
 }
 
 /** For `extraHTTPHeaders`, on a browser context or a request context. */

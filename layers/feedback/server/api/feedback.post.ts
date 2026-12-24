@@ -46,6 +46,14 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  // The same budget again per network: `ip_hash` is one address, and an IPv6
+  // caller has a whole /64 of them.
+  await rateLimit(event, {
+    name: 'feedback',
+    limit: FEEDBACK_RATE_LIMIT.max,
+    windowSeconds: FEEDBACK_RATE_LIMIT.windowMs / 1000,
+  })
+
   const row = await recordFeedback(db, body, {
     userId,
     ipHash,
