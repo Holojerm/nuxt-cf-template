@@ -12,6 +12,7 @@ import { h3Event, requestEvent } from '#server/utils/request-event'
 import { credentialsPasskeyLabelSchema } from '../../../../shared/utils/credentials-schemas'
 import { requireCredentialsEnabled } from '../../../utils/credentials-config'
 import { CREDENTIALS_LIMITS } from '../../../utils/credentials-limits'
+import { notifySignInMethodAdded } from '../../../utils/credentials-mail'
 import {
   listPasskeys,
   passkeyCeremonyFailed,
@@ -76,6 +77,7 @@ const register = defineWebAuthnRegisterEventHandler<z.infer<typeof userSchema>>(
         data: { code: 'passkey_limit' },
       })
     }
+    await notifySignInMethodAdded(session.user.id, 'passkey')
   },
   onError: passkeyCeremonyFailed,
 })

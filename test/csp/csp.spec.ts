@@ -208,6 +208,16 @@ test('the policy on the wire is the one the config defines', async ({ page }) =>
   expect(sent).toBe(noncedPolicy(contentSecurityPolicy(true), nonce))
 })
 
+test('an error page has a nonce too', async ({ page }) => {
+  const response = await page.goto('/no-such-page')
+  expect(response!.status()).toBe(404)
+  const headers = response!.headers()
+  const nonce = /'nonce-([\w-]+)'/.exec(headers['content-security-policy'] ?? '')?.[1] ?? ''
+  expect(headers['content-security-policy']).toBe(noncedPolicy(contentSecurityPolicy(true), nonce))
+  expect(headers).not.toHaveProperty('x-script-nonce')
+  expect(await response!.text()).toContain(`nonce="${nonce}"`)
+})
+
 test('a page allows its own inline scripts by nonce, and nothing injected', async ({ page }) => {
   const response = await page.goto('/')
   const policy = response!.headers()['content-security-policy'] ?? ''

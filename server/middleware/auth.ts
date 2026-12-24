@@ -1,6 +1,6 @@
 // Server middleware — runs on every request: throttle the sign-in surface,
-// refuse a session its account has revoked, then require a session under /api/
-// unless the route is public.
+// refuse a signed-in write another origin sent and a session its account has
+// revoked, then require a session under /api/ unless the route is public.
 
 export default defineEventHandler(async (event) => {
   // Public-route rules match the bare path.
@@ -28,6 +28,16 @@ export default defineEventHandler(async (event) => {
   // API call (session-guard.ts on why it is not cached).
   const session = path.startsWith('/api/') ? await getUserSession(event) : null
   if (session?.user) {
+    // Before the public-route bail-out too: a public write (sign-out, feedback)
+    // acts as whoever the cookie names. Why only with a session: cross-origin.ts.
+    if (isCrossOriginWrite(event.req)) {
+      logEvent('warn', 'cross_origin_write_refused', {
+        path: pathForLog(path),
+        origin: event.req.headers.get('origin'),
+      })
+      throw createError({ statusCode: 403, message: 'Cross-origin request refused' })
+    }
+
     const verdict = await checkSession(db, {
       userId: session.user.id,
       issuedAt: session.issuedAt,

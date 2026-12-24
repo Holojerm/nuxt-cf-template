@@ -51,6 +51,15 @@ describe('pruneOpsEvents', () => {
 })
 
 describe('recordOpsEvent', () => {
+  it("leaves a failed query's values out of the row", async () => {
+    await recordOpsEvent(db, {
+      kind: 'checkout_handler_failed',
+      detail: 'Failed query: insert into "users" values (?)\nparams: ada@example.com,Ada',
+    })
+    const [row] = await db.select().from(schema.opsEvents)
+    expect(row?.detail).toBe('Failed query: insert into "users" values (?)\nparams: [left out]')
+  })
+
   it('writes a row', async () => {
     await recordOpsEvent(db, { kind: 'server_error', detail: '500 boom', path: '/api/x' })
     const rows = await db.select().from(schema.opsEvents)

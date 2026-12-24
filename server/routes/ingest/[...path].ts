@@ -28,13 +28,16 @@ export default defineEventHandler(async (event) => {
   // never sees this route — it only guards `/api/**` — so the limit lives here.
   // Budget and its reasoning: server/utils/ingest-relay.ts.
   //
-  // Keyed by a salted hash rather than the raw address: this is the busiest
-  // anonymous surface in the app, and its counters would otherwise be a rolling
-  // list of visitor IPs sitting in KV. Fails open, like every limiter here — a
-  // broken KV must not silently switch analytics off.
+  // Keyed by a salted hash rather than the raw address (the /64 for IPv6): this is
+  // the busiest anonymous surface in the app, and its counters would otherwise be a
+  // rolling list of visitor IPs. Fails open, like every limiter here — a broken
+  // counter must not silently switch analytics off.
   const limiter = getIngestLimiter()
-  if (limiter)
-    await rateLimit(event, { ...limiter, identifier: (await clientIpHash(event)) ?? undefined })
+  if (limiter) {
+    const { sessionPassword } = useRuntimeConfig(event)
+    const identifier = await saltedHash(getClientIp(event), sessionPassword)
+    await rateLimit(event, { ...limiter, identifier: identifier ?? undefined })
+  }
 
   const path = (getRouterParam(event, 'path') ?? '').replace(/^\/+/, '')
   const search = getRequestURL(event).search

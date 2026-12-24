@@ -199,6 +199,18 @@ constant time (`server/utils/review-login.ts`). An app that wants real
 passwords enables the credentials layer instead, and its reviewers sign up like
 anyone else.
 
+## Writes from another origin
+
+`SameSite=Lax` keeps the session cookie off requests from other sites, not from sibling
+subdomains, which count as the same site. So `server/middleware/auth.ts` answers **403** to
+any write under `/api/` that carries a session and was sent by another origin's page
+(`isCrossOriginWrite()`, `server/utils/cross-origin.ts`): `Sec-Fetch-Site` decides, and
+`Origin` against the request's host where a browser does not send it. Requests without a
+session are untouched, which covers webhooks, Apple's callback, one-click unsubscribe and
+bearer-token callers, as do clients that send neither header (native apps, scripts). An app
+served on several hosts must call the API on the host the page came from. Refusals are
+logged as `cross_origin_write_refused`.
+
 ## Public API surface
 
 `server/middleware/auth.ts` 401s every `/api/*` request without a valid session
@@ -259,6 +271,8 @@ binding** first. Applied to the whole `/api/auth/` surface in
   (`d1RateLimitStore`). Two requests can never read the same count, and it is one
   count across every Cloudflare location. The key is hashed. Don't replace it with
   read-then-write on any store: 75 simultaneous requests were once counted as 10.
+- **A caller is an IPv4 address or an IPv6 /64** (`callerNetwork`), since one IPv6 customer
+  holds every address in their /64. Audit rows still hash the whole address.
 - **The native binding only refuses.** It is a first check that saves a D1 write on
   a flood down one connection. It must never be the only thing between a caller and
   an endpoint: on production it let through every request that opened its own
@@ -273,7 +287,7 @@ binding** first. Applied to the whole `/api/auth/` surface in
   like `UNSUBSCRIBE_LIMITER`) belong in a file of the fork's own, not in `rate-limit.ts`.
 - **`/ingest/**`** (the PostHog relay) can be rate-limited: off by default, because the count
   costs a D1 write per relayed request. `configureIngestRelay({ rateLimit: true })` turns on
-  300 requests per 120s per address, keyed by `clientIpHash()`. An app that needs other
+  300 requests per 120s per caller, keyed by a salted hash. An app that needs other
   numbers calls `configureIngestRelay({ limit, windowSeconds })` from a Nitro plugin
   (`server/utils/ingest-relay.ts`); don't edit the route. The relay also forwards an explicit
   header allowlist (`server/utils/ingest-headers.ts`), never `Cookie` or `Authorization`.

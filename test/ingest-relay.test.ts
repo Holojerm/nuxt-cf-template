@@ -11,8 +11,8 @@ import {
   getIngestLimiter,
   resetIngestRelayForTest,
 } from '../server/utils/ingest-relay'
-import { clientIpHash } from '../server/utils/hash'
-import { NATIVE_LIMITER } from '../server/utils/rate-limit'
+import { clientIpHash, saltedHash } from '../server/utils/hash'
+import { getClientIp, NATIVE_LIMITER } from '../server/utils/rate-limit'
 
 const h3 = vi.hoisted(() => ({
   headers: {} as Record<string, string>,
@@ -32,8 +32,8 @@ const rateLimit = vi.fn(async (_event: unknown, _opts: unknown) => {})
 type Handler = (event: unknown) => Promise<unknown>
 let handler: Handler
 
-function fakeEvent(path: string, search = '', method = 'POST') {
-  return { method, path, search }
+function fakeEvent(path: string, search = '', method = 'POST', ip = '203.0.113.5') {
+  return { method, path, search, headers: new Headers({ 'cf-connecting-ip': ip }) }
 }
 
 beforeAll(async () => {
@@ -43,7 +43,13 @@ beforeAll(async () => {
   )
   vi.stubGlobal('getRequestURL', (event: { search: string }) => ({ search: event.search }))
   vi.stubGlobal('rateLimit', rateLimit)
-  vi.stubGlobal('clientIpHash', async () => 'hashed-ip')
+  vi.stubGlobal('useRuntimeConfig', () => ({ sessionPassword: 'salt-one' }))
+  vi.stubGlobal(
+    'getRequestHeader',
+    (event: { headers: Headers }, name: string) => event.headers.get(name) ?? undefined,
+  )
+  vi.stubGlobal('getClientIp', getClientIp)
+  vi.stubGlobal('saltedHash', saltedHash)
   handler = (await import('../server/routes/ingest/[...path]')).default as unknown as Handler
 })
 
@@ -103,12 +109,24 @@ describe('the /ingest route', () => {
       name: 'ingest',
       limit: 300,
       windowSeconds: 120,
-      identifier: 'hashed-ip',
+      identifier: await saltedHash('203.0.113.5', 'salt-one'),
     })
 
     configureIngestRelay({ limit: 10, windowSeconds: 20 })
     await handler(fakeEvent('/ingest/e/'))
     expect(rateLimit.mock.calls[1]![1]).toMatchObject({ limit: 10, windowSeconds: 20 })
+  })
+
+  it('gives every address in one IPv6 /64 the same bucket', async () => {
+    configureIngestRelay({ rateLimit: true })
+    for (const ip of ['2001:db8:1:2::1', '2001:db8:1:2:ffff::9', '2001:db8:1:3::1']) {
+      await handler(fakeEvent('/ingest/e/', '', 'POST', ip))
+    }
+    const [first, second, other] = rateLimit.mock.calls.map(
+      ([, opts]) => (opts as { identifier: string }).identifier,
+    )
+    expect(second).toBe(first)
+    expect(other).not.toBe(first)
   })
 
   it('forwards nothing when the limiter refuses', async () => {

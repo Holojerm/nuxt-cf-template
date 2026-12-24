@@ -32,14 +32,31 @@ export function pathForLog(path: string | undefined): string | undefined {
 }
 
 /**
+ * An error's text without the values of the query that failed. Drizzle's message
+ * is `Failed query: … \nparams: <every value>`, and V8 repeats it at the top of
+ * the stack, so a failed insert would write somebody's address or message into
+ * the logs, the ops spool and PostHog. The stack's frames are kept.
+ */
+export const withoutParams = (text: string): string =>
+  text.replace(
+    /\nparams:[\s\S]*?(?=(?:\n {4}at [^\n]*(?::\d+\)?|<anonymous>\)?|\(native\)))+\s*$|$)/g,
+    '\nparams: [left out]',
+  )
+
+/**
  * One structured log line: `{ kind, ...fields }` as JSON, so Cloudflare Logs
  * can filter on `kind`. Never put a credential, token or full request path in
- * `fields` (use `pathForLog`).
+ * `fields` (use `pathForLog`). A failed query's values are cut from every string
+ * here, however deep, so `error: String(err)` is safe at any call site.
  */
 export function logEvent(
   level: 'info' | 'warn' | 'error',
   kind: string,
   fields?: Record<string, unknown>,
 ): void {
-  console[level](JSON.stringify({ kind, ...fields }))
+  console[level](
+    JSON.stringify({ kind, ...fields }, (_, value: unknown) =>
+      typeof value === 'string' ? withoutParams(value) : value,
+    ),
+  )
 }
