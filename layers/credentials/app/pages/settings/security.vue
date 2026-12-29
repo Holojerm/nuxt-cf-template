@@ -15,6 +15,14 @@ const { data: listed, refresh: refreshPasskeys } = await useFetch<{ passkeys: Pa
 )
 const rows = computed(() => listed.value?.passkeys ?? [])
 
+// Adding a way to sign in takes more than this session: a proof the account can give.
+const held = () => ({
+  hasPassword: Boolean(me.value?.hasPassword),
+  hasPasskey: rows.value.length > 0,
+})
+const confirmPassword = useSignInConfirmation('password', held)
+const confirmPasskey = useSignInConfirmation('passkey', held)
+
 // ── Password ─────────────────────────────────────────────────────────────────
 const passwordSchema = z.object({
   currentPassword: z.string().min(1, 'Enter your current password'),
@@ -44,7 +52,7 @@ async function submitPassword() {
   }
 }
 
-// An account made with a passkey has no password until it sets one here.
+// An account made with a passkey, a magic link or OAuth has no password until it sets one here.
 const firstSchema = z.object({ password: credentialsPasswordFieldSchema })
 const firstState = reactive({ password: '' })
 
@@ -52,7 +60,7 @@ async function submitFirstPassword() {
   passwordPending.value = true
   passwordFailure.value = null
   try {
-    await setPassword(firstState.password)
+    await confirmPassword.run((confirmation) => setPassword(firstState.password, confirmation))
     firstState.password = ''
     await refreshMe()
     toast.add({ title: 'Password set', color: 'success' })
@@ -74,7 +82,7 @@ async function addPasskey() {
   passkeyPending.value = true
   passkeyFailure.value = null
   try {
-    await passkeys.register(passkeyState.label)
+    await confirmPasskey.run((confirmation) => passkeys.register(passkeyState.label, confirmation))
     passkeyState.label = ''
     await refreshPasskeys()
     toast.add({ title: 'Passkey added', color: 'success' })
@@ -168,10 +176,11 @@ useSeo({
         @submit="submitFirstPassword"
       >
         <p class="text-sm text-muted">
-          This account has no password yet. With one, you can sign in on a computer that doesn't
-          have your passkey.
+          This account has no password yet. With one, you can sign in on any computer.
         </p>
+        <CredentialsConfirmFields :confirm="confirmPassword" />
         <UFormField
+          v-if="confirmPassword.way !== 'mail'"
           label="New password"
           name="password"
           :help="`At least ${CREDENTIALS_MIN_PASSWORD_LENGTH} characters.`"
@@ -190,7 +199,7 @@ useSeo({
           icon="i-lucide-circle-alert"
           :description="passwordFailure"
         />
-        <div>
+        <div v-if="confirmPassword.way !== 'mail'">
           <UButton type="submit" :loading="passwordPending">Set a password</UButton>
         </div>
       </UForm>
@@ -250,20 +259,23 @@ useSeo({
           class="flex max-w-md flex-col gap-4"
           @submit="addPasskey"
         >
+          <CredentialsConfirmFields :confirm="confirmPasskey" />
           <UFormField
+            v-if="confirmPasskey.way !== 'mail'"
             label="Name for the new passkey"
             name="label"
             help="So you can tell them apart, e.g. the device it lives on."
           >
             <UInput v-model="passkeyState.label" placeholder="MacBook" class="w-full" />
           </UFormField>
-          <div>
+          <div v-if="confirmPasskey.way !== 'mail'">
             <UButton
               type="submit"
               color="neutral"
               variant="outline"
               icon="i-lucide-fingerprint"
               :loading="passkeyPending"
+              :disabled="confirmPasskey.way === 'password' && !confirmPasskey.password"
             >
               Add a passkey
             </UButton>

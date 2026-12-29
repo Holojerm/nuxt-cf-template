@@ -4,6 +4,7 @@
 import { noteEmail } from '#server/utils/email-notes'
 import { composeEmail } from '#server/utils/email-templates'
 import type { Branding, EmailContent } from '#server/utils/email-templates'
+import type { CredentialsSignInMethod } from '../../shared/utils/credentials-schemas'
 
 export interface CredentialLinkEmail {
   url: string
@@ -24,8 +25,24 @@ export function passwordResetEmail(brand: Branding, opts: CredentialLinkEmail): 
   })
 }
 
-/** A way into an account that a signed-in session can add without proving anything else. */
-export type SignInMethod = 'passkey' | 'password'
+/** The link that lets an account with neither password nor passkey add its first. */
+export function confirmMethodEmail(
+  brand: Branding,
+  method: CredentialsSignInMethod,
+  opts: CredentialLinkEmail,
+): EmailContent {
+  return noteEmail(brand, {
+    subject: `Confirm it’s you to add a ${method} to ${brand.appName}`,
+    heading: 'Confirm it’s you',
+    paragraphs: [
+      `Someone signed in to your account asked to add a ${method}. If that was you, open this link in the browser where you’re signed in.`,
+      `It works once and expires in ${opts.expiresMinutes} minutes.`,
+      'If it wasn’t you, don’t open it. Sign in and choose “Sign out everywhere” on your account page.',
+    ],
+    button: { label: `Add a ${method}`, url: opts.url },
+    footnote: `You’re receiving this because someone asked to change how you sign in to ${brand.appName}.`,
+  })
+}
 
 const METHOD_ADDED = {
   passkey: {
@@ -46,7 +63,10 @@ const METHOD_ADDED = {
  * Tells the account holder about a new way in. It never repeats the passkey's
  * name: whoever added it chose that text.
  */
-export function signInMethodAddedEmail(brand: Branding, method: SignInMethod): EmailContent {
+export function signInMethodAddedEmail(
+  brand: Branding,
+  method: CredentialsSignInMethod,
+): EmailContent {
   const copy = METHOD_ADDED[method]
   return noteEmail(brand, {
     subject: copy.subject(brand.appName),

@@ -40,4 +40,9 @@ export const credentialsPasswordFieldSchema = z
   )
   .max(1024)
 
+/** A way to sign in that an account can add from its settings. */
+export const credentialsSignInMethodSchema = z.enum(['passkey', 'password'])
+
+export type CredentialsSignInMethod = z.infer<typeof credentialsSignInMethodSchema>
+
 export const credentialsPasskeyLabelSchema = z.string().trim().min(1).max(60)
