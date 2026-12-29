@@ -129,7 +129,9 @@ a configuration gap: journal it and do not retry.
 
 - Label `ops-triage:mechanical` only a PR this run opened, under a Mechanical fixes row, at
   tier 2, with every check green. Never merge directly, never use `--admin`, never enable
-  GitHub auto-merge, and never label or queue someone else's PR.
+  GitHub auto-merge, and never label or queue someone else's PR. Never add `owner-approved`;
+  an open `from-feedback` issue is `bug-fix`'s, not a failure to fix here
+  (`_shared.md` › Work that starts from feedback).
 - The only outbound call besides GitHub is the deploy hook POST in step 3. Never write to the
   Worker.
 - Never edit `.github/`, `wrangler.toml`, `nuxt.config.ts`, `AGENTS.md` or `.claude/`, and

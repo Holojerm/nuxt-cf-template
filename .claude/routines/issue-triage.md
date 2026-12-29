@@ -33,6 +33,9 @@ routine always has a trustworthy queue to pull from.
      a severity label (`sev:critical` — data loss, auth bypass, production down; `sev:high` —
      core flow broken; `sev:normal`; `sev:low`). Comment with your reproduction result and the
      likely code location (`file:line`).
+   - **From feedback**: leave a `from-feedback` label where it is. Add it to an issue that
+     quotes an in-app feedback row without it, and to the canonical issue when a duplicate you
+     close carries it (`_shared.md` › Work that starts from feedback).
    - **Missing info**: comment asking for the specific details needed and label
      `needs-more-info`. Don't guess.
    - **Security reports**: do NOT discuss details in public comments. Label `needs-owner`,
