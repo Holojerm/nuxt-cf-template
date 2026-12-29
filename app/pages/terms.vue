@@ -167,8 +167,7 @@ useSeo({
           Questions about these terms:
           <ULink :to="`mailto:${support}`" class="text-primary underline underline-offset-2">{{
             support
-          }}</ULink
-          >.
+          }}</ULink>.
         </p>
       </section>
     </div>
