@@ -127,9 +127,9 @@ Which claim counts as verified, per provider:
 
 **Linking another sign-in method.** A signed-in person adds a provider from
 /account (`app/components/Account/SignInMethods.vue`). `POST
-/api/account/identities/link` (session required) sets the `identity-link`
-cookie: the session's user id, the provider and the session's `issuedAt`,
-HMAC-signed with `sessionPassword`, ten minutes, HttpOnly, `SameSite=None`,
+/api/account/identities/link` (session and a fresh proof required, below) sets the
+`identity-link` cookie: the session's user id, the provider, the session's
+`issuedAt` and when the proof was spent, HMAC-signed with `sessionPassword`, ten minutes, HttpOnly, `SameSite=None`,
 `Path=/api/auth/`. It has to be `None`: Apple's callback is a cross-site form
 POST, which carries neither the Lax session cookie nor a Lax intent. The
 callback (`finishOAuth()` in `server/utils/oauth-callback.ts`) reads and
@@ -137,6 +137,29 @@ deletes it and attaches the provider account to the user it names, never to an
 account found by email. What makes a cross-site callback useless is
 nuxt-auth-utils' OAuth `state` check, not the cookie: a forged callback has no
 code with a `state` matching this browser's HttpOnly `nuxt-auth-state`.
+
+**The proof.** A stolen session must not be enough to link: the provider account
+would outlive "sign out everywhere". So the route spends a one-time proof made for
+this account and this provider (`server/utils/link-grant.ts`; the seam features
+register on is `server/utils/link-proof.ts`):
+
+| The account | Its proof |
+| --- | --- |
+| Holds a credential a feature can prove (the credentials layer registers password and passkey) | That credential, on the feature's own page. A mailed link is refused |
+| Any other | A link mailed to the account's address by `POST /api/account/identities/confirm`: once, fifteen minutes, opens `/account#token=…&for=google` |
+
+- `spendLinkProof()` is the only maker of a `LinkGrant`, `setLinkIntentCookie()`
+  takes nothing else, and an intent without `provenAt` never verifies. So the
+  callback cannot finish a link that had no proof.
+- Why mail, and not a recent sign-in: "sign out everywhere" re-dates the session
+  that asks for it, so the holder of a stolen one could make it recent. The mailbox
+  already opens the account by magic link, so the proof grants nothing new.
+- The mailed token is a `magic_link_tokens` row hashed under its own scope. It
+  cannot sign anyone in, a sign-in link cannot link, and the two share one mail
+  budget. **An app that drops magic-link sign-in but keeps linking keeps that table
+  and `server/utils/magic-link.ts`.**
+- It needs working mail. With none, linking answers `email_unavailable`; every way
+  of signing in is untouched.
 
 - Refused, with a plain message on /account, if the provider account already
   signs in to another account (`?link_error=taken`). Nothing is merged or moved.

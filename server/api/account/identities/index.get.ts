@@ -2,11 +2,15 @@
 // what is linked, and which configured providers could be linked next.
 
 import { describeOAuthProviders } from '../../../utils/auth-providers'
+import { linkProofFor } from '../../../utils/link-proof'
 import { listIdentities } from '../../../utils/user-identities'
 
 export default defineEventHandler(async (event) => {
   const { user } = await requireUserSession(event)
-  const identities = await listIdentities(db, user.id)
+  const [identities, proof] = await Promise.all([
+    listIdentities(db, user.id),
+    linkProofFor(db, user.id),
+  ])
 
   return {
     identities: identities.map((identity) => ({
@@ -18,6 +22,12 @@ export default defineEventHandler(async (event) => {
     // configured dead-ends exactly like signing in with it would.
     providers: describeOAuthProviders(useRuntimeConfig(event).oauth)
       .filter((provider) => provider.available)
-      .map(({ id, label, icon }) => ({ id, label, icon })),
+      .map(({ id, label, icon }) => ({
+        id,
+        label,
+        icon,
+        // Where this account confirms it is them before linking; null means by mail.
+        confirmPage: proof?.page(id) ?? null,
+      })),
   }
 })

@@ -60,9 +60,16 @@ export function generateMagicLinkToken(): string {
   return base64url(crypto.getRandomValues(new Uint8Array(TOKEN_BYTES)))
 }
 
-/** SHA-256, hex. The only form of a token that is ever written down. */
-export async function hashMagicLinkToken(token: string): Promise<string> {
-  return sha256Hex(token)
+/**
+ * SHA-256, hex. The only form of a token that is ever written down.
+ *
+ * `scope` marks a mailed token that is not a sign-in (server/utils/link-grant.ts).
+ * It is part of what is hashed, so such a token is unknown to sign-in, a sign-in
+ * token is unknown to it, and neither can be spent as the other. No token can spell
+ * out a scope itself: MAGIC_LINK_TOKEN_PATTERN has no colon.
+ */
+export async function hashMagicLinkToken(token: string, scope?: string): Promise<string> {
+  return sha256Hex(scope ? `${scope}:${token}` : token)
 }
 
 export type MagicLinkFailure = 'invalid' | 'expired' | 'used'
@@ -77,6 +84,8 @@ export interface CreateMagicLinkTokenInput {
   /** Already run through safeRedirectPath() by the caller. Null when absent. */
   redirectTo?: string | null
   attribution?: Attribution | null
+  /** Set for a token that is not a sign-in; see hashMagicLinkToken(). */
+  scope?: string
 }
 
 export interface CreateMagicLinkTokenResult {
@@ -130,7 +139,7 @@ export async function createMagicLinkToken(
         email,
         mailbox,
         createdAt: now,
-        tokenHash: await hashMagicLinkToken(token),
+        tokenHash: await hashMagicLinkToken(token, input.scope),
         expiresAt: new Date(now.getTime() + MAGIC_LINK_TTL_SECONDS * 1000),
         redirectTo: input.redirectTo || null,
         signupSource: input.attribution?.source ?? null,
@@ -208,8 +217,9 @@ export async function consumeMagicLinkToken(
   db: MagicLinkDb,
   token: string,
   now: Date = new Date(),
+  scope?: string,
 ): Promise<MagicLinkLookup> {
-  const tokenHash = await hashMagicLinkToken(token)
+  const tokenHash = await hashMagicLinkToken(token, scope)
 
   const [record] = await db
     .update(tables.magicLinkTokens)

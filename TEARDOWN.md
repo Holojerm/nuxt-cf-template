@@ -288,7 +288,8 @@ builds exactly this fork and runs the gates on it.
    - The **`user_identities` table**, `server/utils/user-identities.ts`,
      `server/utils/oauth-sign-in.ts` and `server/utils/identity-link.ts`: account deletion
      and export read the table, `establishSession()` runs every sign-in through
-     `signInOAuthUser()`, and sign-out clears the link cookie. With no provider they stay idle.
+     `signInOAuthUser()`, and sign-out clears the link cookie. `server/utils/link-proof.ts` stays
+     too, as the credentials layer registers with it, and so does `server/utils/link-grant.ts`. With no provider they stay idle.
    - `server/api/auth/logout.post.ts`, and `server/api/auth/dev.post.ts` (404 in
      production; the browser suites sign in through it).
    - `server/utils/auth.ts`: `establishSession()` is what every credentials sign-in ends in.

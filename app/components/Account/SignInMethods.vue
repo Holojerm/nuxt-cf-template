@@ -4,6 +4,10 @@
 // provider that could be added. Linking runs through the provider and comes back
 // here with `?linked=` or `?link_error=` (server/utils/oauth-callback.ts).
 //
+// Being signed in is not enough to link (server/utils/link-grant.ts). An account
+// with a credential goes to its `confirmPage`; any other is mailed a link that
+// opens this page with `#token=…&for=google`, and the button then starts the link.
+//
 // No unlink: a provider whose address matches the account would be re-linked by
 // its next sign-in anyway, and the one case it would mean something (a hidden
 // Apple address) is the one where removing it can lock the person out.
@@ -15,6 +19,7 @@ const { user } = useUserSession()
 
 const { data } = await useFetch('/api/account/identities')
 const pending = ref<string | null>(null)
+const failure = ref<string | null>(null)
 
 const LINK_ERRORS: Record<string, string> = {
   taken:
@@ -47,17 +52,64 @@ onMounted(() => {
   if (linked !== undefined || linkError !== undefined) router.replace({ query: rest })
 })
 
-async function link(provider: string): Promise<void> {
-  pending.value = provider
+const CONFIRM_ERRORS: Record<string, string> = {
+  confirm_required: 'That link has expired or was already used. Ask for a new one.',
+  confirm_with_credential:
+    'Confirm with your password or passkey instead. Reload this page to see how.',
+  no_address: "This account has no email address we can write to, so we can't confirm it's you.",
+  mail_limit: 'Too many emails to your address. Wait a few minutes and try again.',
+  email_unavailable: "We couldn't send the email just now. Try again in a moment.",
+}
+const messageFor = (error: unknown) =>
+  CONFIRM_ERRORS[authErrorCode(error)] ??
+  ((error as { statusCode?: number }).statusCode === 429
+    ? 'Too many tries. Wait a few minutes and try again.'
+    : 'Something went wrong. Try again.')
+
+// ── The mailed link: #token=…&for=google ─────────────────────────────────────
+const { params } = useFragmentParams()
+const spentToken = ref<string | null>(null)
+const confirmed = computed(() => {
+  const token = params.value?.get('token')
+  const provider = linkable.value.find(({ id }) => id === params.value?.get('for'))
+  return token && token !== spentToken.value && provider ? { token, provider } : null
+})
+const mailed = ref<{ label: string; devLink?: string } | null>(null)
+
+/** One button each: go and confirm, or ask for the mail. */
+async function start(provider: (typeof linkable.value)[number]): Promise<void> {
+  if (provider.confirmPage) {
+    await navigateTo(provider.confirmPage)
+    return
+  }
+  pending.value = provider.id
+  failure.value = null
+  try {
+    const answer = await $fetch<{ ok: boolean; devLink?: string }>(
+      '/api/account/identities/confirm',
+      { method: 'POST', body: { provider: provider.id } },
+    )
+    mailed.value = { label: provider.label, devLink: answer.devLink }
+  } catch (error) {
+    failure.value = messageFor(error)
+  } finally {
+    pending.value = null
+  }
+}
+
+async function link({ token, provider }: NonNullable<typeof confirmed.value>): Promise<void> {
+  pending.value = provider.id
+  failure.value = null
   try {
     const { url } = await $fetch('/api/account/identities/link', {
       method: 'POST',
-      body: { provider },
+      body: { provider: provider.id, proof: token },
     })
     await navigateTo(url, { external: true })
-  } catch {
+  } catch (error) {
+    spentToken.value = token
     pending.value = null
-    toast.add({ title: 'Could not start linking', color: 'error' })
+    failure.value = messageFor(error)
   }
 }
 </script>
@@ -90,7 +142,28 @@ async function link(provider: string): Promise<void> {
         </li>
       </ul>
 
-      <div v-if="linkable.length" class="flex flex-wrap gap-2">
+      <UAlert
+        v-if="failure"
+        color="error"
+        variant="subtle"
+        icon="i-lucide-circle-alert"
+        :description="failure"
+      />
+
+      <div v-if="confirmed" class="flex flex-col items-start gap-3">
+        <p class="text-sm text-muted">
+          Thanks for opening the link. You can link {{ confirmed.provider.label }} now.
+        </p>
+        <UButton
+          :icon="confirmed.provider.icon"
+          :loading="pending === confirmed.provider.id"
+          @click="link(confirmed)"
+        >
+          Link {{ confirmed.provider.label }}
+        </UButton>
+      </div>
+
+      <div v-else-if="linkable.length" class="flex flex-wrap gap-2">
         <UButton
           v-for="provider in linkable"
           :key="provider.id"
@@ -99,15 +172,28 @@ async function link(provider: string): Promise<void> {
           variant="outline"
           :loading="pending === provider.id"
           :disabled="pending !== null"
-          @click="link(provider.id)"
+          @click="start(provider)"
         >
           Link {{ provider.label }}
         </UButton>
       </div>
 
+      <p v-if="mailed && !confirmed" class="text-sm text-default" aria-live="polite">
+        Check your inbox. Open the link in this browser within 15 minutes to link
+        {{ mailed.label }}. It works once.
+        <ULink
+          v-if="mailed.devLink"
+          :to="mailed.devLink"
+          external
+          class="text-primary underline underline-offset-2"
+        >
+          Development: open the link
+        </ULink>
+      </p>
+
       <p class="text-sm text-muted">
         Linking lets you sign in to this account with that provider too, even when it shares a
-        different or hidden email address.
+        different or hidden email address. We'll ask you to confirm it's you first.
       </p>
     </div>
   </UCard>

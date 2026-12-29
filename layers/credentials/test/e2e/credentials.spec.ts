@@ -4,6 +4,9 @@
 //
 // One test, in order, because each step is the next one's precondition.
 
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
 import type { CDPSession, Page } from '@playwright/test'
 
 import { expect, test, uniqueEmail } from '../../../../test/e2e/fixtures'
@@ -308,4 +311,55 @@ test('an account with neither confirms by mail, then adds its first passkey', as
   await page.getByRole('button', { name: 'Add a passkey', exact: true }).click()
   await expect(page.getByText('First key')).toBeVisible({ timeout: 30_000 })
   expect((await unlock(page, 'passkey-register')).prfStatus).toBe('provided')
+})
+
+test('linking Google takes a mailed link, then the password once there is one', async ({
+  signInAs,
+}) => {
+  // A fork that signs in with this layer alone has no OAuth to link.
+  const LINK_ROUTE = '../../../../server/api/account/identities/link.post.ts'
+  test.skip(!existsSync(fileURLToPath(new URL(LINK_ROUTE, import.meta.url))), 'no OAuth linking')
+  test.setTimeout(120_000)
+  const { page } = await signInAs(uniqueEmail('credentials-link'))
+  // The provider's own pages are not ours to test: arriving at our start URL, which
+  // the page is told only once the proof is spent, is the point.
+  await page.route('**/api/auth/google?link=1', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<h1>Off to Google</h1>' }),
+  )
+  const setOff = () =>
+    expect(page.getByRole('heading', { name: 'Off to Google' })).toBeVisible({ timeout: 30_000 })
+
+  // Neither password nor passkey: asking mails a link, and only the link starts it.
+  await open(page, '/account')
+  await page.getByRole('button', { name: 'Link Google' }).click()
+  await expect(page.getByText('Check your inbox.')).toBeVisible({ timeout: 30_000 })
+  const link = await mailedLink(page, 'Development: open the link')
+  await page.goto('/')
+  await open(page, link)
+  await expect(page.getByText('You can link Google now.')).toBeVisible()
+  await page.getByRole('button', { name: 'Link Google' }).click()
+  await setOff()
+
+  // Give it a password: the same button now asks for that instead.
+  await open(page, '/settings/security')
+  await page.getByRole('button', { name: 'Email me a link to add a password' }).click()
+  await expect(page.getByText('Check your inbox.')).toBeVisible({ timeout: 30_000 })
+  const add = await mailedLink(page, 'Open the password link')
+  await page.goto('/')
+  await open(page, add)
+  await page.getByLabel('New password').fill('a password of my own')
+  await page.getByRole('button', { name: 'Set a password', exact: true }).click()
+  await expect(page.getByLabel('Current password')).toBeVisible({ timeout: 30_000 })
+
+  await open(page, '/account')
+  await page.getByRole('button', { name: 'Link Google' }).click()
+  await expect(page.getByRole('heading', { name: 'Link Google' })).toBeVisible({ timeout: 30_000 })
+  const violations = await scanPage(page)
+  expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
+  await page.getByLabel('Your password').fill('not my password')
+  await page.getByRole('button', { name: 'Link Google' }).click()
+  await expect(page.getByText("That isn't your current password.")).toBeVisible({ timeout: 30_000 })
+  await page.getByLabel('Your password').fill('a password of my own')
+  await page.getByRole('button', { name: 'Link Google' }).click()
+  await setOff()
 })

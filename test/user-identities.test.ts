@@ -128,6 +128,7 @@ describe('linking a provider to the signed-in account', () => {
     userId,
     provider,
     issuedAt: Math.floor(Date.now() / 1000),
+    provenAt: Math.floor(Date.now() / 1000),
     expiresAt: Math.floor(Date.now() / 1000) + 600,
   })
 
@@ -181,12 +182,24 @@ describe('linking a provider to the signed-in account', () => {
 })
 
 describe('the link-intent cookie value', () => {
-  const intent = { userId: 'u1', provider: 'apple', issuedAt: 1, expiresAt: 2_000_000_000 }
+  const intent = {
+    userId: 'u1',
+    provider: 'apple',
+    issuedAt: 1,
+    provenAt: 1,
+    expiresAt: 2_000_000_000,
+  }
 
   it('round-trips for its provider only', async () => {
     const raw = await signLinkIntent(PASSWORD, intent)
     expect(await verifyLinkIntent(PASSWORD, raw, 'apple', 0)).toEqual(intent)
     expect(await verifyLinkIntent(PASSWORD, raw, 'google', 0)).toBeNull()
+  })
+
+  it('rejects an intent that no proof stands behind, however well it is signed', async () => {
+    const { provenAt: _, ...unproven } = intent
+    const raw = await signLinkIntent(PASSWORD, unproven as never)
+    expect(await verifyLinkIntent(PASSWORD, raw, 'apple', 0)).toBeNull()
   })
 
   it('rejects an edited body, another key, and an expired intent', async () => {

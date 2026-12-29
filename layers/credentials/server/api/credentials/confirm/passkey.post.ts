@@ -10,7 +10,7 @@ import { z } from 'zod'
 
 import { rateLimit } from '#server/utils/rate-limit'
 import { h3Event, requestEvent } from '#server/utils/request-event'
-import { credentialsSignInMethodSchema } from '../../../../shared/utils/credentials-schemas'
+import { credentialsConfirmMethodSchema } from '../../../../shared/utils/credentials-schemas'
 import { requireCredentialsEnabled } from '../../../utils/credentials-config'
 import { confirmChallengeId, issueConfirmation } from '../../../utils/credentials-confirm'
 import type { ConfirmationScope } from '../../../utils/credentials-confirm'
@@ -24,7 +24,7 @@ import {
   touchPasskey,
 } from '../../../utils/credentials-passkeys'
 
-const bodySchema = z.object({ method: credentialsSignInMethodSchema })
+const bodySchema = z.object({ method: credentialsConfirmMethodSchema })
 
 const refuse = (code: string) =>
   createError({ status: 400, message: 'That passkey cannot be used', data: { code } })

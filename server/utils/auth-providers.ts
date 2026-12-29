@@ -86,3 +86,7 @@ export function describeOAuthProviders(oauth: OAuthProviderConfig = {}): OAuthPr
     },
   ]
 }
+
+/** The provider `id` names, if /login would render its button; anything else cannot be linked. */
+export const availableProvider = (oauth: OAuthProviderConfig | undefined, id: string) =>
+  describeOAuthProviders(oauth).find((provider) => provider.id === id && provider.available)
