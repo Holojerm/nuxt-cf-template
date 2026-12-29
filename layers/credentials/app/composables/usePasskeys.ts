@@ -15,7 +15,7 @@ import {
   registerPasskey,
   signInWithPasskey,
 } from '../utils/passkey-ceremony'
-import type { CredentialsSignInMethod } from '../../shared/utils/credentials-schemas'
+import type { CredentialsConfirmMethod } from '../../shared/utils/credentials-schemas'
 import type { PasskeyDevice } from '../utils/passkey-device'
 import { passkeyDevice, UNKNOWN_PASSKEY_DEVICE } from '../utils/passkey-device'
 
@@ -70,7 +70,7 @@ export function usePasskeys() {
   })
 
   /** Prove it is still them with a passkey they have. Resolves with a confirmation to spend. */
-  function confirm(method: CredentialsSignInMethod): Promise<string> {
+  function confirm(method: CredentialsConfirmMethod): Promise<string> {
     return confirmWithPasskey(deps(), { endpoint: '/api/credentials/confirm/passkey', method })
   }
 

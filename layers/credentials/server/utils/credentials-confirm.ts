@@ -2,8 +2,9 @@
 //
 // A session alone can be stolen, and a passkey or password added from a stolen
 // one would outlive "sign out everywhere". So the routes that add one
-// (passkeys/register, password/first) spend a confirmation: a random token,
-// good once, for one account, for one method, for ten minutes. It is issued for
+// (passkeys/register, password/first, and core's OAuth linking through
+// server/utils/link-proof.ts) spend a confirmation: a random token, good once, for
+// one account, for one method, for ten minutes. It is issued for
 // the account's password, an assertion from one of its passkeys or, only when it
 // has neither, a link mailed to its address.
 //
@@ -21,7 +22,10 @@ import * as tables from '../db/schema'
 import type { ExtensionDb } from '#server/utils/extensions'
 import { sha256Hex } from '#server/utils/hash'
 import { findUserById, isUndeliverableAddress } from '#server/utils/users'
-import type { CredentialsSignInMethod } from '../../shared/utils/credentials-schemas'
+import type {
+  CredentialsConfirmMethod,
+  CredentialsSignInMethod,
+} from '../../shared/utils/credentials-schemas'
 import {
   consumeCredentialToken,
   generateCredentialToken,
@@ -36,6 +40,11 @@ export const CONFIRMATION_TTL_SECONDS = 10 * 60
 /** Who is confirming, and what for. */
 export interface ConfirmationScope {
   userId: string
+  method: CredentialsConfirmMethod
+}
+
+/** The mailed link confirms this layer's own methods. Core mails its own for a link. */
+interface MailedScope extends ConfirmationScope {
   method: CredentialsSignInMethod
 }
 
@@ -109,7 +118,7 @@ export const confirmationRequired = () =>
   })
 
 /** Does this account already sign in with this layer, by password or passkey? */
-async function hasCredential(db: ExtensionDb, userId: string): Promise<boolean> {
+export async function hasCredential(db: ExtensionDb, userId: string): Promise<boolean> {
   const [[password], [passkey]] = await db.batch([
     db
       .select({ userId: tables.credentialPasswords.userId })
@@ -136,7 +145,7 @@ export type ConfirmLinkRequest =
  */
 export async function requestConfirmLink(
   db: ExtensionDb,
-  { userId, method }: ConfirmationScope,
+  { userId, method }: MailedScope,
   now?: number,
 ): Promise<ConfirmLinkRequest> {
   if (await hasCredential(db, userId)) return { ok: false, reason: 'has_credential' }
@@ -163,7 +172,7 @@ export type RedeemConfirmLinkResult =
  */
 export async function redeemConfirmLink(
   db: ExtensionDb,
-  scope: ConfirmationScope,
+  scope: MailedScope,
   token: string,
   now: number = Date.now(),
 ): Promise<RedeemConfirmLinkResult> {

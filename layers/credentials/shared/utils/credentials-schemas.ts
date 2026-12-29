@@ -45,4 +45,15 @@ export const credentialsSignInMethodSchema = z.enum(['passkey', 'password'])
 
 export type CredentialsSignInMethod = z.infer<typeof credentialsSignInMethodSchema>
 
+/** What a password or passkey can confirm: one of those, or linking one OAuth provider. */
+export const credentialsConfirmMethodSchema = z.union([
+  credentialsSignInMethodSchema,
+  z.templateLiteral(['link-', z.string().regex(/^[a-z0-9-]{1,32}$/)]),
+])
+
+export type CredentialsConfirmMethod = CredentialsSignInMethod | `link-${string}`
+
+export const credentialsLinkMethod = (provider: string): CredentialsConfirmMethod =>
+  `link-${provider}`
+
 export const credentialsPasskeyLabelSchema = z.string().trim().min(1).max(60)

@@ -9,7 +9,7 @@
 // session refreshes: the cookie is already set, so the app's listener can call
 // its own API, and a page that redirects on `loggedIn` waits for the listener.
 
-import type { CredentialsSignInMethod } from '../../shared/utils/credentials-schemas'
+import type { CredentialsConfirmMethod } from '../../shared/utils/credentials-schemas'
 import type { CredentialsUnlock } from '../utils/credentials-unlock'
 
 interface KdfAnswer {
@@ -180,7 +180,7 @@ export function useCredentials() {
 
   /** Prove it is still them with the password. Resolves with a confirmation that adds `method`. */
   async function confirmWithPassword(
-    method: CredentialsSignInMethod,
+    method: CredentialsConfirmMethod,
     password: string,
   ): Promise<string> {
     const { proof } = await deriveCredentials(password, await ownKdf())
@@ -188,12 +188,12 @@ export function useCredentials() {
   }
 
   /** Mail the link that confirms for an account with neither password nor passkey. */
-  function mailConfirmLink(method: CredentialsSignInMethod): Promise<LinkAnswer> {
+  function mailConfirmLink(method: CredentialsConfirmMethod): Promise<LinkAnswer> {
     return post<LinkAnswer>('/api/credentials/confirm/link', { method })
   }
 
   /** Trade the token from that link for a confirmation. Spends the link. */
-  function confirmWithLink(method: CredentialsSignInMethod, token: string): Promise<string> {
+  function confirmWithLink(method: CredentialsConfirmMethod, token: string): Promise<string> {
     return confirm({ method, token })
   }
 

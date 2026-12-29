@@ -17,6 +17,7 @@ import {
   issueConfirmation,
   spendConfirmation,
 } from '../server/utils/credentials-confirm'
+import { registerCredentialsExtensions } from '../server/utils/credentials-extensions'
 import { CREDENTIALS_LIMITS } from '../server/utils/credentials-limits'
 import { listPasskeys, removePasskey, savePasskey } from '../server/utils/credentials-passkeys'
 import {
@@ -26,7 +27,11 @@ import {
 } from '../server/utils/credentials-password'
 import { startSignUp } from '../server/utils/credentials-signup'
 import { CREDENTIAL_TOKEN_TTL_SECONDS } from '../server/utils/credentials-tokens'
-import type { CredentialsSignInMethod } from '../shared/utils/credentials-schemas'
+import type {
+  CredentialsConfirmMethod,
+  CredentialsSignInMethod,
+} from '../shared/utils/credentials-schemas'
+import { linkProofFor } from '#server/utils/link-proof'
 import { addUser, db, fakeHasher, KDF, proofOf, resetCredentialTables } from './lib/fixtures'
 import { createSoftAuthenticator } from './lib/soft-authenticator'
 import type { SoftAuthenticator } from './lib/soft-authenticator'
@@ -63,6 +68,7 @@ vi.mock('#server/utils/request-event', () => ({
 const hasher = fakeHasher()
 type Handler = (event: TestEvent) => Promise<unknown>
 const routes: Record<string, Handler> = {}
+let layerOn = true
 let signedInAs = { id: 'u1', email: 'ada@example.com' }
 
 beforeAll(async () => {
@@ -80,7 +86,7 @@ beforeAll(async () => {
     public: {
       appName: 'My App',
       appUrl: 'https://app.example/',
-      credentials: { enabled: true, primary: false, prf: false, iterations: 600_000 },
+      credentials: { enabled: layerOn, primary: false, prf: false, iterations: 600_000 },
     },
   }))
   vi.stubGlobal('hashPassword', hasher.hash)
@@ -151,7 +157,7 @@ const addPasskey = async (confirmation: string, authenticator?: SoftAuthenticato
 const addPassword = (confirmation?: string) =>
   post('/api/credentials/password/first', { ...KDF, proof: proofOf('n'), confirmation })
 
-const confirmWithPassword = async (method: CredentialsSignInMethod, proof = proofOf('p')) =>
+const confirmWithPassword = async (method: CredentialsConfirmMethod, proof = proofOf('p')) =>
   (await post<{ confirmation: string }>('/api/credentials/confirm', { method, proof })).confirmation
 
 /** Give an account a passkey the way an earlier visit would have. */
@@ -180,6 +186,7 @@ beforeEach(async () => {
   await addUser('u1', 'ada@example.com')
   await addUser('u2', 'grace@example.com')
   signedInAs = { id: 'u1', email: 'ada@example.com' }
+  layerOn = true
   sendEmail.mockReset().mockResolvedValue({ sent: true })
   charged.length = 0
 })
@@ -436,6 +443,60 @@ describe('an account with neither', () => {
     expect(CREDENTIAL_TOKEN_TTL_SECONDS['confirm-passkey']).toBeLessThan(
       CREDENTIAL_TOKEN_TTL_SECONDS.reset,
     )
+  })
+})
+
+// The layer's half: the proof core's link route asks for (test/oauth-callback.test.ts).
+describe('linking an OAuth provider', () => {
+  const google = { userId: 'u1', provider: 'google' }
+  const spend = async (scope: typeof google, proof: string) =>
+    (await linkProofFor(db, scope.userId))!.spend(db, scope, proof)
+
+  beforeEach(() => registerCredentialsExtensions())
+
+  it('takes the current password, once, for the provider and account it was given for', async () => {
+    await givePassword()
+    await givePassword('u2')
+    expect((await linkProofFor(db, 'u1'))?.page('google')).toBe('/settings/link?provider=google')
+    expect(await refusal(confirmWithPassword('link-google', proofOf('w')))).toEqual({
+      status: 403,
+      code: 'wrong_password',
+    })
+    const proof = await confirmWithPassword('link-google')
+    expect(await spend(google, proofOf('x'))).toBe(false)
+    expect(await spend({ ...google, provider: 'apple' }, proof)).toBe(false)
+    expect(await spend({ ...google, userId: 'u2' }, proof)).toBe(false)
+    expect(await spend(google, proof)).toBe(true)
+    expect(await spend(google, proof)).toBe(false)
+  })
+
+  it('takes a passkey, and a confirmation for one thing does not do for the other', async () => {
+    const device = await ownPasskey()
+    const confirm = (method: CredentialsConfirmMethod) =>
+      confirmWithPasskey(depsFor(device), { endpoint: CONFIRM_PASSKEY, method })
+    expect(await spend(google, await confirm('password'))).toBe(false)
+    expect(await refusal(addPassword(await confirm('link-google')))).toEqual(NOT_CONFIRMED)
+    expect(await spend(google, await confirm('link-google'))).toBe(true)
+  })
+
+  it('leaves the mailbox to an account with neither, and to everyone while the layer is off', async () => {
+    expect(await linkProofFor(db, 'u1')).toBeNull()
+    await givePassword()
+    expect(await linkProofFor(db, 'u1')).not.toBeNull()
+    layerOn = false
+    expect(await linkProofFor(db, 'u1')).toBeNull()
+  })
+
+  it('has no mailed link of this layer’s: core mails its own', async () => {
+    const body = { method: 'link-google' }
+    await expect(post('/api/credentials/confirm/link', body)).rejects.toThrow()
+    await expect(
+      post('/api/credentials/confirm', { ...body, token: proofOf('t') }),
+    ).rejects.toThrow()
+    await expect(
+      post('/api/credentials/confirm', { method: 'link-a:b', proof: proofOf('p') }),
+    ).rejects.toThrow()
+    expect(sendEmail).not.toHaveBeenCalled()
   })
 })
 

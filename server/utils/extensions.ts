@@ -25,6 +25,7 @@ import { clearAccessGateForTest } from './access-gate'
 import { clearBillingOutcomeHandlersForTest } from './billing-outcome'
 import { clearEarnedAccessForTest } from './earned-access'
 import { clearEntitlementViewFieldsForTest } from './entitlement-view-fields'
+import { clearLinkProofForTest } from './link-proof'
 import { clearSignupContributorsForTest } from './signup-contributors'
 import type { LifecycleStep } from '../types/extension-types'
 import type { PurgeOptions } from './purge'
@@ -307,5 +308,6 @@ export function clearExtensionsForTest(): void {
   clearBillingOutcomeHandlersForTest()
   clearEarnedAccessForTest()
   clearEntitlementViewFieldsForTest()
+  clearLinkProofForTest()
   clearSignupContributorsForTest()
 }

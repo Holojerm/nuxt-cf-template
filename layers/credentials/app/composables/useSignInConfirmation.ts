@@ -5,7 +5,7 @@
 // one), and a browser may refuse the second. So the confirmation is held until
 // it is spent: dismissing a prompt and clicking again picks up where it stopped.
 
-import type { CredentialsSignInMethod } from '../../shared/utils/credentials-schemas'
+import type { CredentialsConfirmMethod } from '../../shared/utils/credentials-schemas'
 
 interface HeldCredentials {
   hasPassword: boolean
@@ -13,7 +13,7 @@ interface HeldCredentials {
 }
 
 export function useSignInConfirmation(
-  method: CredentialsSignInMethod,
+  method: CredentialsConfirmMethod,
   held: () => HeldCredentials,
 ) {
   const { confirmWithPassword, confirmWithLink, mailConfirmLink } = useCredentials()
