@@ -12,6 +12,15 @@
   // agents' createMcpHandler needs AsyncLocalStorage (getMcpAuthContext)
   "compatibility_flags": ["nodejs_compat"],
 
+  // Grants act for real accounts, so calls are logged. Cloudflare keeps no logs
+  // for a worker that does not ask for them.
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "traces": { "enabled": true, "head_sampling_rate": 1 },
+    "issues": { "enabled": true },
+  },
+
   // The token ChatGPT's submission portal asks this hostname to serve at
   // /.well-known/openai-apps-challenge. Not a secret: the route publishes it.
   // Leave empty until the portal issues one (see .claude/docs/mcp.md).

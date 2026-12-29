@@ -14,6 +14,7 @@ How the optional `mcp/` worker describes itself to MCP clients and to the three 
 | `mcp/listing.json` | The listing: copy, registry name, test prompts. Holds only what exists nowhere else in the repo |
 | `mcp/src/discovery.ts` | Public routes on the worker: the Server Card, an AI Catalog, ChatGPT's domain challenge |
 | `server/routes/.well-known/ai-catalog.json.get.ts` | The app's AI Catalog, pointing at the worker's Server Card |
+| `mcp/src/rate-limit.ts` | 600 calls in 10 minutes per account, in the app's `rate_limits` table; over it, a 429 and an `mcp_rate_limited` ops event |
 | `scripts/lib/mcp-tools.ts` | Reads `registerTool()` calls out of the worker's source |
 | `scripts/lib/mcp-listing.ts` | The listing's schema, and the builders for `server.json`, ChatGPT's `plugin.json` and the Claude form |
 | `bun run mcp:check` | The gate, in `bun run ci` |
