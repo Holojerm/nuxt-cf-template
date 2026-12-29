@@ -1,5 +1,6 @@
 // What the credentials layer contributes to core: account deletion and export,
-// and the nightly sweep of spent tokens and stale challenges.
+// the nightly sweep of spent tokens and stale challenges, and the proof an account
+// with a password or passkey gives before an OAuth provider is linked to it.
 
 import { and, count, eq, inArray, isNotNull, lt, or } from 'drizzle-orm'
 
@@ -7,8 +8,12 @@ import * as tables from '../db/schema'
 import { users } from '#server/db/schema'
 import { registerAccountContributor, registerPurgeContributor } from '#server/utils/extensions'
 import type { ExtensionDb } from '#server/utils/extensions'
+import { registerLinkProof } from '#server/utils/link-proof'
 import type { PurgeOptions } from '#server/utils/purge'
 import { PURGE_BATCH_LIMIT, PURGE_GRACE_SECONDS } from '#server/utils/purge'
+import { credentialsLinkMethod } from '../../shared/utils/credentials-schemas'
+import { credentialsOptions } from './credentials-config'
+import { hasCredential, spendConfirmation } from './credentials-confirm'
 import { listPasskeys, passkeySummary, purgePasskeyChallenges } from './credentials-passkeys'
 import type { PasskeySummary } from './credentials-passkeys'
 
@@ -92,5 +97,14 @@ export function registerCredentialsExtensions(): void {
   registerPurgeContributor({
     key: 'credentialTokens',
     run: (db, options) => purgeCredentialTokens(db, options),
+  })
+
+  registerLinkProof({
+    key: 'credentials',
+    // Switched off, the layer has no route to prove one on: back to core's mailed link.
+    holds: async (db, userId) => credentialsOptions().enabled && hasCredential(db, userId),
+    page: (provider) => `/settings/link?provider=${encodeURIComponent(provider)}`,
+    spend: (db, { userId, provider }, proof) =>
+      spendConfirmation(db, { userId, method: credentialsLinkMethod(provider) }, proof),
   })
 }

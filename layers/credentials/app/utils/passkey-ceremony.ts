@@ -12,7 +12,7 @@
 // ceremony touches is passed in, so the tests drive it with a fake authenticator.
 
 import { credentialsBase64url } from '../../shared/utils/credentials-kdf'
-import type { CredentialsSignInMethod } from '../../shared/utils/credentials-schemas'
+import type { CredentialsConfirmMethod } from '../../shared/utils/credentials-schemas'
 
 /** The PRF input. Fixed: a passkey must return the same secret on every sign-in. */
 export const PASSKEY_PRF_INPUT: Uint8Array = new TextEncoder().encode('credentials/v1/passkey-prf')
@@ -224,7 +224,7 @@ export async function createAccountWithPasskey(
  */
 export async function confirmWithPasskey(
   deps: CeremonyDeps,
-  { endpoint, method }: { endpoint: string; method: CredentialsSignInMethod },
+  { endpoint, method }: { endpoint: string; method: CredentialsConfirmMethod },
 ): Promise<string> {
   const { requestOptions, attemptId } = await deps.post<{
     requestOptions: CeremonyOptions

@@ -32,7 +32,7 @@ A fork vendors it with `bun run layers:pull credentials`, adds `export * from '.
 | Client: `signUp`, `completeSignUp`, `signIn`, `unlock`, `changePassword`, `setPassword`, `confirmWithPassword`, `mailConfirmLink`, `confirmWithLink`, `requestReset`, `completeReset` | `layers/credentials/app/composables/useCredentials.ts` |
 | Client: passkeys, and the ceremony with PRF | `layers/credentials/app/composables/usePasskeys.ts`, `layers/credentials/app/utils/passkey-ceremony.ts` |
 | The client hook's types | `layers/credentials/app/utils/credentials-unlock.ts` |
-| Pages | `/auth/sign-in`, `/auth/sign-up`, `/auth/verify-email`, `/auth/reset`, `/settings/security` |
+| Pages | `/auth/sign-in`, `/auth/sign-up`, `/auth/verify-email`, `/auth/reset`, `/settings/security`, `/settings/link` |
 | Public routes (no session) | `layers/credentials/server/api/auth/credentials/` |
 | Signed-in routes | `layers/credentials/server/api/credentials/` |
 | Proof storage and verification | `layers/credentials/server/utils/credentials-password.ts` |
@@ -107,13 +107,13 @@ A stolen session must not be enough to add a passkey or a first password: either
 | A passkey | an assertion from one of its own | `POST /api/credentials/confirm/passkey` (options, then the assertion) |
 | Neither (a magic link or OAuth made it) | a link mailed to its address | `POST /api/credentials/confirm/link`, then `POST /api/credentials/confirm` with `token` |
 
-- **What a confirmation is.** Good once, for one account, for one method (`passkey` or `password`), for ten minutes. It is stored hashed in `credential_challenges` under an id that carries the account and the method, so one for anything else is not found, and it is spent by one `DELETE`. The challenges behind the passkey proof are stored the same way: an answer to a sign-in challenge confirms nothing.
+- **What a confirmation is.** Good once, for one account, for one method (`passkey`, `password` or `link-<provider>`), for ten minutes. It is stored hashed in `credential_challenges` under an id that carries the account and the method, so one for anything else is not found, and it is spent by one `DELETE`. The challenges behind the passkey proof are stored the same way: an answer to a sign-in challenge confirms nothing.
 - **When it is spent.** `passkeys/register` reads it on the first call, before the authenticator is asked, and spends it on the second, once the attestation has verified. A dismissed prompt leaves it unspent, so the page can go on from there.
 - **Why a mailed link for an account with neither**, and not a recent sign-in: "sign out everywhere" re-dates the session that asks for it, so the holder of a stolen session could make it recent. The link proves the mailbox, which already opens such an account through a password reset, so it grants nothing new. Nobody is locked out: they are asked to open one mail.
 - **Why only for those accounts.** Whoever has a password or a passkey proves that. Someone who has lost theirs uses the password reset, which ends every other session. A link asked for before the account gained a credential stops working.
 - **Sign-up and reset are unchanged.** `verify`, `verify-passkey` and `reset/confirm` run on a mailed token, which is a fresh proof already.
 - **Removing a passkey** takes the session only. An account left with neither is back to the mailed link, never to nothing.
-- **Not covered: linking an OAuth account** from the account page, where the app has OAuth. That is core's, and it still takes the session only.
+- **Linking an OAuth provider takes one too**, where the app has OAuth. The layer registers with core's seam (`server/utils/link-proof.ts`): an account with a password or passkey confirms on `/settings/link` for the method `link-<provider>`, and the mailed link is core's own, for an account with neither.
 
 ```ts
 const confirmation = await useCredentials().confirmWithPassword('passkey', password)

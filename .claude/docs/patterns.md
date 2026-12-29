@@ -157,6 +157,7 @@ registry names to that folder, never import it from the optional feature's own f
 | Billing view fields | `registerEntitlementViewFields({ key, view?, history? })` (`server/utils/entitlement-view-fields.ts`) | `buildEntitlementView` appends each contributor's fields to the view and to every history row. Additive only | The view is exactly the base shape |
 | Earned access | `registerEarnedAccess(provider)` (`server/utils/earned-access.ts`) | Billing registers; a feature that grants days nobody paid for calls `getEarnedAccess()` to plan (stack), write (idempotent on the ref), check and count them | `getEarnedAccess()` is null: the feature grants nothing and does not error |
 | Signup contributor | `registerSignupContributor({ key, resolve?, mint?, isCollision?, mintAttempts?, afterSignUp? })` (`server/utils/signup-contributors.ts`) | `upsertOAuthUser` merges each `resolve`d column set and each `mint`ed one (retrying a collision a contributor claims); `establishSession` runs each `afterSignUp` after the cookie is sealed, inside `afterSignIn` | A new account has only the columns the template sets |
+| Link proof | `registerLinkProof({ key, holds, page, spend })` (`server/utils/link-proof.ts`) | Linking an OAuth provider: an account the feature `holds` a credential for confirms on `page` and its one-time proof is `spend`-ed | The account confirms with a link mailed to its address |
 
 Entitlement-shaped data reaches the rest of core through the same contributors:
 `AdminUserContributor` (key `billing`), `OnboardingSignalContributor` (`entitlementActive`),

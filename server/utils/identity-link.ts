@@ -7,9 +7,9 @@
 // cannot say it either: Apple's callback is a cross-site form POST, and the
 // session cookie is SameSite=Lax, so it never arrives there.
 //
-// So POST /api/account/identities/link, which only a session can reach, sets a
-// short-lived signed cookie naming the session's user, the provider, and the
-// session's issue time. It is SameSite=None so it survives Apple's POST, and
+// So POST /api/account/identities/link, which takes a session and a fresh proof
+// (server/utils/link-grant.ts), sets a short-lived signed cookie naming the
+// session's user, the provider, the session's issue time and when the proof was given. It is SameSite=None so it survives Apple's POST, and
 // scoped to /api/auth/ so nothing else ever receives it. The callback reads and
 // deletes it, and attaches the provider account to the user it names, never to
 // an account found by email.
@@ -38,6 +38,7 @@ import type { H3Event } from 'nitro/h3'
 import type { ExtensionDb as Db } from './extensions'
 import { base64url, timingSafeEqual } from './hash'
 import { checkSession } from './session-guard'
+import type { LinkGrant } from './link-grant'
 import { hmacBase64Url } from './unsubscribe'
 import { linkIdentity } from './user-identities'
 import type { IdentityRef, LinkOutcome } from './user-identities'
@@ -52,6 +53,8 @@ export interface LinkIntent {
   provider: string
   /** The starting session's `issuedAt`, so revoking that session voids the link. */
   issuedAt?: number
+  /** Unix seconds: when the proof was spent. An intent without one never verifies. */
+  provenAt: number
   /** Unix seconds. */
   expiresAt: number
 }
@@ -83,20 +86,25 @@ export async function verifyLinkIntent(
     return null
   }
   if (typeof intent?.userId !== 'string' || intent.provider !== provider) return null
+  // Signed before linking took a proof, or by a caller that skipped it.
+  if (typeof intent.provenAt !== 'number') return null
   if (typeof intent.expiresAt !== 'number' || intent.expiresAt * 1000 <= now) return null
   return intent
 }
 
+/** Takes a `LinkGrant`, which only spendLinkProof() makes: no proof, no cookie, no link. */
 export async function setLinkIntentCookie(
   event: H3Event,
   sessionPassword: string,
-  intent: Omit<LinkIntent, 'expiresAt'>,
+  { userId, provider }: LinkGrant,
+  issuedAt?: number,
 ) {
-  const expiresAt = Math.floor(Date.now() / 1000) + IDENTITY_LINK_TTL_SECONDS
+  const provenAt = Math.floor(Date.now() / 1000)
+  const expiresAt = provenAt + IDENTITY_LINK_TTL_SECONDS
   setCookie(
     event,
     IDENTITY_LINK_COOKIE,
-    await signLinkIntent(sessionPassword, { ...intent, expiresAt }),
+    await signLinkIntent(sessionPassword, { userId, provider, issuedAt, provenAt, expiresAt }),
     {
       httpOnly: true,
       secure: true,
