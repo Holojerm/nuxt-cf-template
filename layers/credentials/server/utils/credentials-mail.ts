@@ -5,17 +5,36 @@ import { db } from '@nuxthub/db'
 
 import { sendEmail } from '#server/utils/email'
 import { emailBranding } from '#server/utils/email-templates'
+import type { Branding, EmailContent } from '#server/utils/email-templates'
 import { logEvent } from '#server/utils/log'
 import { findUserById } from '#server/utils/users'
-import { passwordResetEmail, signInMethodAddedEmail, verifyEmailEmail } from './credentials-emails'
-import type { SignInMethod } from './credentials-emails'
+import type { CredentialsSignInMethod } from '../../shared/utils/credentials-schemas'
+import {
+  confirmMethodEmail,
+  passwordResetEmail,
+  signInMethodAddedEmail,
+  verifyEmailEmail,
+} from './credentials-emails'
+import type { CredentialLinkEmail } from './credentials-emails'
 import { CREDENTIAL_TOKEN_TTL_SECONDS, discardCredentialToken } from './credentials-tokens'
 import type { CredentialTokenPurpose } from './credentials-tokens'
 
 /** The page each link opens. The token rides in the fragment, so it reaches no log or Referer. */
-const LINK_PATH: Record<CredentialTokenPurpose, string> = {
-  verify: '/auth/verify-email',
-  reset: '/auth/reset',
+const LINK: Record<CredentialTokenPurpose, (token: string) => string> = {
+  verify: (token) => `/auth/verify-email#token=${token}`,
+  reset: (token) => `/auth/reset#token=${token}`,
+  'confirm-passkey': (token) => `/settings/security#token=${token}&for=passkey`,
+  'confirm-password': (token) => `/settings/security#token=${token}&for=password`,
+}
+
+const EMAIL: Record<
+  CredentialTokenPurpose,
+  (brand: Branding, link: CredentialLinkEmail) => EmailContent
+> = {
+  verify: verifyEmailEmail,
+  reset: passwordResetEmail,
+  'confirm-passkey': (brand, link) => confirmMethodEmail(brand, 'passkey', link),
+  'confirm-password': (brand, link) => confirmMethodEmail(brand, 'password', link),
 }
 
 export interface CredentialLinkOutcome {
@@ -26,7 +45,7 @@ export interface CredentialLinkOutcome {
 }
 
 /**
- * `inline`: both callers owe an honest answer about whether mail left, and a
+ * `inline`: every caller owes an honest answer about whether mail left, and a
  * queued send reports success at enqueue (.claude/docs/email.md).
  */
 export async function sendCredentialLink(
@@ -34,12 +53,9 @@ export async function sendCredentialLink(
   input: { to: string; token: string; recordId: string },
 ): Promise<CredentialLinkOutcome> {
   const brand = emailBranding()
-  const url = `${brand.appUrl}${LINK_PATH[purpose]}#token=${encodeURIComponent(input.token)}`
+  const url = `${brand.appUrl}${LINK[purpose](encodeURIComponent(input.token))}`
   const expiresMinutes = CREDENTIAL_TOKEN_TTL_SECONDS[purpose] / 60
-  const content =
-    purpose === 'verify'
-      ? verifyEmailEmail(brand, { url, expiresMinutes })
-      : passwordResetEmail(brand, { url, expiresMinutes })
+  const content = EMAIL[purpose](brand, { url, expiresMinutes })
 
   const result = await sendEmail({ to: input.to, inline: true, ...content })
   if (result.sent) return { delivered: true }
@@ -63,7 +79,10 @@ export async function sendCredentialLink(
  * the Worker may end first. Never throws: the method is already saved, and mail
  * being down must not turn that into an error.
  */
-export async function notifySignInMethodAdded(userId: string, method: SignInMethod): Promise<void> {
+export async function notifySignInMethodAdded(
+  userId: string,
+  method: CredentialsSignInMethod,
+): Promise<void> {
   try {
     const user = await findUserById(db, userId)
     if (!user) return

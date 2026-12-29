@@ -14,12 +14,17 @@ import { base64url, sha256Hex } from '#server/utils/hash'
 import { canonicalizeEmailForLimiting, normalizeEmail } from '#server/utils/users'
 import { CREDENTIALS_MAIL_BUDGET } from './credentials-limits'
 
-export type CredentialTokenPurpose = 'verify' | 'reset'
+export type CredentialTokenPurpose = CredentialToken['purpose']
 
-/** A sign-up waits on its mail for an hour; a reset link is a live credential, so half that. */
+/**
+ * A sign-up waits on its mail for an hour; a reset link is a live credential, so
+ * half that; a confirmation is asked for by someone sitting at the page.
+ */
 export const CREDENTIAL_TOKEN_TTL_SECONDS: Record<CredentialTokenPurpose, number> = {
   verify: 60 * 60,
   reset: 30 * 60,
+  'confirm-passkey': 15 * 60,
+  'confirm-password': 15 * 60,
 }
 
 export type CredentialTokenFailure = 'invalid' | 'expired' | 'used'

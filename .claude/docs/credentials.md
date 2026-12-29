@@ -29,7 +29,7 @@ A fork vendors it with `bun run layers:pull credentials`, adds `export * from '.
 | | Where |
 | --- | --- |
 | Derivation (PBKDF2, the proof/unlock split), request schemas | `layers/credentials/shared/utils/credentials-kdf.ts`, `credentials-schemas.ts` |
-| Client: `signUp`, `completeSignUp`, `signIn`, `unlock`, `changePassword`, `requestReset`, `completeReset` | `layers/credentials/app/composables/useCredentials.ts` |
+| Client: `signUp`, `completeSignUp`, `signIn`, `unlock`, `changePassword`, `setPassword`, `confirmWithPassword`, `mailConfirmLink`, `confirmWithLink`, `requestReset`, `completeReset` | `layers/credentials/app/composables/useCredentials.ts` |
 | Client: passkeys, and the ceremony with PRF | `layers/credentials/app/composables/usePasskeys.ts`, `layers/credentials/app/utils/passkey-ceremony.ts` |
 | The client hook's types | `layers/credentials/app/utils/credentials-unlock.ts` |
 | Pages | `/auth/sign-in`, `/auth/sign-up`, `/auth/verify-email`, `/auth/reset`, `/settings/security` |
@@ -37,6 +37,7 @@ A fork vendors it with `bun run layers:pull credentials`, adds `export * from '.
 | Signed-in routes | `layers/credentials/server/api/credentials/` |
 | Proof storage and verification | `layers/credentials/server/utils/credentials-password.ts` |
 | The params lookup | `layers/credentials/server/utils/credentials-params.ts` |
+| Confirming before a sign-in method is added | `layers/credentials/server/utils/credentials-confirm.ts`; in the browser `layers/credentials/app/composables/useSignInConfirmation.ts` and `<CredentialsConfirmFields>` |
 | Mailed tokens, the mail budget | `layers/credentials/server/utils/credentials-tokens.ts` |
 | Server hooks | `layers/credentials/server/utils/credentials-hooks.ts` |
 | Every rate limit | `layers/credentials/server/utils/credentials-limits.ts` |
@@ -94,7 +95,35 @@ interface CredentialsUnlock {
 
 Sign-up is email first. `signUp({ email })` only mails a link and fires nothing; the password is chosen on the page the link opens, by whoever holds the mailbox, and that is when the account is created and `sign-up` fires with its first unlock key. Asking for the password with the address would let anyone start a sign-up for someone else's address with a password of their own.
 
-**A passkey instead of a password.** Where the browser can make a passkey (and, with `prf` on, does not report that it lacks PRF), the page the link opens offers "Continue with Face ID or Touch ID" (or Touch ID, Windows Hello, the phone's screen lock: `passkey-device.ts` names it from the user agent, for wording only) above "Use a password instead". `POST /api/auth/credentials/verify-passkey` is a register ceremony that the token stands in for a session on: its first call reads the token without spending it, to learn the address; its second spends it, creates the account, saves the passkey and signs in. With `prf` on, the browser fetches the PRF output before the second call and stops if there is none (`passkey_prf_unavailable`), so the link still works for a password and no account exists without a secret the app can wrap its keys under. Such an account has no password; `/settings/security` lets its session set a first one (`POST /api/credentials/password/first`, `setPassword()`), with no link to wait for, because a session can already add a passkey and a password grants nothing more. A sign-up link for an address that already signs in with a password or a passkey is refused (`already_registered`).
+**A passkey instead of a password.** Where the browser can make a passkey (and, with `prf` on, does not report that it lacks PRF), the page the link opens offers "Continue with Face ID or Touch ID" (or Touch ID, Windows Hello, the phone's screen lock: `passkey-device.ts` names it from the user agent, for wording only) above "Use a password instead". `POST /api/auth/credentials/verify-passkey` is a register ceremony that the token stands in for a session on: its first call reads the token without spending it, to learn the address; its second spends it, creates the account, saves the passkey and signs in. With `prf` on, the browser fetches the PRF output before the second call and stops if there is none (`passkey_prf_unavailable`), so the link still works for a password and no account exists without a secret the app can wrap its keys under. Such an account has no password; `/settings/security` sets a first one (`POST /api/credentials/password/first`, `setPassword()`) once the passkey has answered (next section). A sign-up link for an address that already signs in with a password or a passkey is refused (`already_registered`).
+
+## Adding a way to sign in
+
+A stolen session must not be enough to add a passkey or a first password: either would outlive "sign out everywhere". So `passkeys/register` and `password/first` each spend a **confirmation**, a random token bought with a fresh proof.
+
+| The account has | Its proof | Route |
+| --- | --- | --- |
+| A password | the password | `POST /api/credentials/confirm` with `proof` |
+| A passkey | an assertion from one of its own | `POST /api/credentials/confirm/passkey` (options, then the assertion) |
+| Neither (a magic link or OAuth made it) | a link mailed to its address | `POST /api/credentials/confirm/link`, then `POST /api/credentials/confirm` with `token` |
+
+- **What a confirmation is.** Good once, for one account, for one method (`passkey` or `password`), for ten minutes. It is stored hashed in `credential_challenges` under an id that carries the account and the method, so one for anything else is not found, and it is spent by one `DELETE`. The challenges behind the passkey proof are stored the same way: an answer to a sign-in challenge confirms nothing.
+- **When it is spent.** `passkeys/register` reads it on the first call, before the authenticator is asked, and spends it on the second, once the attestation has verified. A dismissed prompt leaves it unspent, so the page can go on from there.
+- **Why a mailed link for an account with neither**, and not a recent sign-in: "sign out everywhere" re-dates the session that asks for it, so the holder of a stolen session could make it recent. The link proves the mailbox, which already opens such an account through a password reset, so it grants nothing new. Nobody is locked out: they are asked to open one mail.
+- **Why only for those accounts.** Whoever has a password or a passkey proves that. Someone who has lost theirs uses the password reset, which ends every other session. A link asked for before the account gained a credential stops working.
+- **Sign-up and reset are unchanged.** `verify`, `verify-passkey` and `reset/confirm` run on a mailed token, which is a fresh proof already.
+- **Removing a passkey** takes the session only. An account left with neither is back to the mailed link, never to nothing.
+- **Not covered: linking an OAuth account** from the account page, where the app has OAuth. That is core's, and it still takes the session only.
+
+```ts
+const confirmation = await useCredentials().confirmWithPassword('passkey', password)
+await usePasskeys().register('MacBook', confirmation)
+
+const confirmation = await usePasskeys().confirm('password')
+await useCredentials().setPassword(newPassword, confirmation)
+```
+
+A page of your own can use `useSignInConfirmation(method, held)` with `<CredentialsConfirmFields>`, as `/settings/security` does: it picks the proof the account can give and keeps the confirmation until it is spent.
 
 ## Passkeys and PRF
 
@@ -125,13 +154,13 @@ onCredentialsPasswordChange({ key: 'keys', /* same shape */ })
 
 - **Nothing says whether an address has an account.** The params lookup answers an unknown address with a salt computed from the address and the instance secret (`getIdentitySalt()`), stable across calls. Sign-up and reset answer `{ ok: true }` either way. Sign-in has one failure, and verifies against a decoy hash when there is no account, so both cases cost one scrypt check.
 - **One residual.** The decoy carries the current `iterations`. After that default is raised, an account still on the old count can be told apart until its password changes.
-- **No account, and no password, before the mail comes back.** A pending sign-up is a token row holding only the address. A password or passkey is first written only in a request that carried a mailed token, which is what lets sign-in assert `emailVerified: true`; later ones are added from a session that began that way.
+- **No account, and no password, before the mail comes back.** A pending sign-up is a token row holding only the address. A password or passkey is first written only in a request that carried a mailed token, which is what lets sign-in assert `emailVerified: true`; later ones are added from a session that began that way, with a fresh proof.
 - **Tokens** ride in the URL fragment, are stored hashed, and are spent by one atomic `UPDATE`. A GET never spends one: both pages confirm with a button.
 - **Every route is rate limited** (`CREDENTIALS_LIMITS`), on top of the per-IP limit core applies to `/api/auth/`. Sign-in also has a per-mailbox budget of 10 per 15 minutes, charged for every address. Mail is capped at 5 per mailbox per 15 minutes, counted in D1.
 - **Turnstile** guards sign-up, sign-in and the reset request, and runs before any per-mailbox budget is charged. Passkey sign-in has none: nothing there can be guessed and nothing is mailed.
-- **Password change needs the current password**. Passkeys, and a first password for an account that has none, are added only from a session, and the account holder is mailed each time (`notifySignInMethodAdded()`). A failed send is logged and never fails the request.
+- **Password change needs the current password**. Passkeys, and a first password for an account that has none, need a session and a confirmation (Adding a way to sign in, above), and the account holder is mailed each time (`notifySignInMethodAdded()`). A failed send is logged and never fails the request.
 - Signed-in routes live under `/api/credentials/`, not `/api/auth/`: the session guard lets a revoked cookie through on the latter.
 
 ## Tests
 
-`layers/credentials/test/` runs in workerd against real D1: the derivation against fixed vectors, proof verification, the lookup, tokens and budgets, reset and change against core's `checkSession()`, and passkeys with a software authenticator that `@simplewebauthn/server` verifies for real, with PRF present, absent and enabled-only. `layers/credentials/test/e2e/` drives the pages in Chromium with its virtual authenticator.
+`layers/credentials/test/` runs in workerd against real D1: the derivation against fixed vectors, proof verification, the lookup, tokens and budgets, reset and change against core's `checkSession()`, passkeys with a software authenticator that `@simplewebauthn/server` verifies for real, with PRF present, absent and enabled-only, and the confirmation through the real routes: missing, wrong, replayed, another account's, the other method's, expired. `layers/credentials/test/e2e/` drives the pages in Chromium with its virtual authenticator.

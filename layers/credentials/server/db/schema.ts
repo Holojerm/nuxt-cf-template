@@ -57,7 +57,8 @@ export const credentialPasskeys = sqliteTable(
 )
 
 // Mailed, single-use tokens: `verify` finishes a sign-up, `reset` sets a new
-// password. A `verify` row carries the pending sign-up in `payload`, because no
+// password, `confirm-…` lets a signed-in account add its first passkey or
+// password (its id in `payload`). A `verify` row carries the pending sign-up in `payload`, because no
 // `users` row may exist for an address nobody has proven yet.
 export const credentialTokens = sqliteTable(
   'credential_tokens',
@@ -65,7 +66,9 @@ export const credentialTokens = sqliteTable(
     id: text('id')
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
-    purpose: text('purpose').$type<'verify' | 'reset'>().notNull(),
+    purpose: text('purpose')
+      .$type<'verify' | 'reset' | 'confirm-passkey' | 'confirm-password'>()
+      .notNull(),
     email: text('email').notNull(),
     // canonicalizeEmailForLimiting(email): the key of the per-mailbox mail budget.
     mailbox: text('mailbox').notNull(),
@@ -82,7 +85,8 @@ export const credentialTokens = sqliteTable(
   ],
 )
 
-// WebAuthn challenges, one per ceremony, deleted by the read that spends them.
+// WebAuthn challenges, one per ceremony, deleted by the read that spends them, and
+// the confirmations that adding a sign-in method spends (credentials-confirm.ts).
 export const credentialChallenges = sqliteTable(
   'credential_challenges',
   {

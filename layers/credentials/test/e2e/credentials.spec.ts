@@ -168,8 +168,15 @@ test('sign up by mail, sign in, passkey with PRF, change and reset the password'
   const violations = await scanPage(page)
   expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
 
+  // The session is not enough: the password is asked for, and a wrong one adds nothing.
   await page.getByLabel('Name for the new passkey').fill('Virtual key')
-  await page.getByRole('button', { name: 'Add a passkey' }).click()
+  await page.getByLabel('Your password').fill('not-the-password')
+  await page.getByRole('button', { name: 'Add a passkey', exact: true }).click()
+  await expect(page.getByText("That isn't your current password.")).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('No passkeys yet.')).toBeVisible()
+
+  await page.getByLabel('Your password').fill(first)
+  await page.getByRole('button', { name: 'Add a passkey', exact: true }).click()
   await expect(page.getByText('Virtual key')).toBeVisible({ timeout: 30_000 })
   const registered = await unlock(page, 'passkey-register')
   expect(registered).toMatchObject({
@@ -251,11 +258,11 @@ test('sign up with a passkey and no password, then add one from the security pag
   expect(signedUp).toMatchObject({ reason: 'sign-up', unlockKey: null, prfStatus: 'provided' })
   expect(signedUp.prf).toMatch(/^[0-9a-f]{64}$/)
 
-  // No password yet: the security page sets the first one without asking for another.
+  // No password yet: the security page sets the first one once the passkey has answered.
   await open(page, '/settings/security')
   await expect(page.getByText('This account has no password yet.')).toBeVisible()
   await page.getByLabel('New password').fill(password)
-  await page.getByRole('button', { name: 'Set a password' }).click()
+  await page.getByRole('button', { name: 'Set a password', exact: true }).click()
   const set = await unlock(page, 'password-set')
   expect(set.unlockKey).toMatch(/^[0-9a-f]{64}$/)
   await expect(page.getByLabel('Current password')).toBeVisible()
@@ -274,4 +281,31 @@ test('sign up with a passkey and no password, then add one from the security pag
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect.poll(() => sessionEmail(page), { timeout: 30_000 }).toBe(email)
   expect((await unlock(page, 'sign-in')).unlockKey).toBe(set.unlockKey)
+})
+
+test('an account with neither confirms by mail, then adds its first passkey', async ({
+  signInAs,
+}) => {
+  test.setTimeout(120_000)
+  // The dev sign-in stands for a magic link or OAuth: no password, no passkey.
+  const { page } = await signInAs(uniqueEmail('credentials-neither'))
+  await addVirtualAuthenticator(page)
+
+  await open(page, '/settings/security')
+  await expect(page.getByRole('button', { name: 'Add a passkey', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Set a password', exact: true })).toHaveCount(0)
+  const violations = await scanPage(page)
+  expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
+
+  await page.getByRole('button', { name: 'Email me a link to add a passkey' }).click()
+  await expect(page.getByText('Check your inbox.')).toBeVisible({ timeout: 30_000 })
+  const link = await mailedLink(page, 'Open the passkey link')
+
+  // Another path first: the link differs from this page only in its fragment.
+  await page.goto('/')
+  await open(page, link)
+  await page.getByLabel('Name for the new passkey').fill('First key')
+  await page.getByRole('button', { name: 'Add a passkey', exact: true }).click()
+  await expect(page.getByText('First key')).toBeVisible({ timeout: 30_000 })
+  expect((await unlock(page, 'passkey-register')).prfStatus).toBe('provided')
 })

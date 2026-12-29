@@ -12,6 +12,7 @@
 // ceremony touches is passed in, so the tests drive it with a fake authenticator.
 
 import { credentialsBase64url } from '../../shared/utils/credentials-kdf'
+import type { CredentialsSignInMethod } from '../../shared/utils/credentials-schemas'
 
 /** The PRF input. Fixed: a passkey must return the same secret on every sign-in. */
 export const PASSKEY_PRF_INPUT: Uint8Array = new TextEncoder().encode('credentials/v1/passkey-prf')
@@ -113,7 +114,8 @@ export async function evaluatePrf(
 
 export interface RegisterPasskeyInput {
   endpoint: string
-  user: { userName: string; displayName?: string; label: string }
+  /** `confirmation` is what `confirmWithPasskey` or the password returned: the server spends it here. */
+  user: { userName: string; displayName?: string; label: string; confirmation: string }
   prf: boolean
 }
 
@@ -214,6 +216,28 @@ export async function createAccountWithPasskey(
     verify: true,
   })
   return { userId: created.id, credentialId: response.id, prf: result }
+}
+
+/**
+ * Answer a challenge with a passkey the account already has, and get back the
+ * confirmation that adds one more way to sign in. No PRF: this opens nothing.
+ */
+export async function confirmWithPasskey(
+  deps: CeremonyDeps,
+  { endpoint, method }: { endpoint: string; method: CredentialsSignInMethod },
+): Promise<string> {
+  const { requestOptions, attemptId } = await deps.post<{
+    requestOptions: CeremonyOptions
+    attemptId: string
+  }>(endpoint, { method, verify: false })
+  const response = await run(deps.startAuthentication, requestOptions)
+  const { confirmation } = await deps.post<{ confirmation: string }>(endpoint, {
+    method,
+    attemptId,
+    response: withoutPrf(response),
+    verify: true,
+  })
+  return confirmation
 }
 
 export interface SignInWithPasskeyResult extends PasskeyCeremonyResult {
