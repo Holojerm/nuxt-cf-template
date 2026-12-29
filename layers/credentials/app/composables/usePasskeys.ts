@@ -1,4 +1,4 @@
-// Passkeys: add one, sign in with one, list and remove them. The ceremony is in
+// Passkeys: add one, sign in with one, confirm with one, list and remove them. The ceremony is in
 // app/utils/passkey-ceremony.ts; this binds it to the browser and to the
 // `credentials:unlock` hook.
 
@@ -10,10 +10,12 @@ import {
 
 import type { CeremonyDeps, PrfResult } from '../utils/passkey-ceremony'
 import {
+  confirmWithPasskey,
   createAccountWithPasskey,
   registerPasskey,
   signInWithPasskey,
 } from '../utils/passkey-ceremony'
+import type { CredentialsSignInMethod } from '../../shared/utils/credentials-schemas'
 import type { PasskeyDevice } from '../utils/passkey-device'
 import { passkeyDevice, UNKNOWN_PASSKEY_DEVICE } from '../utils/passkey-device'
 
@@ -67,13 +69,26 @@ export function usePasskeys() {
     prfStatus: prf.status,
   })
 
-  /** Add a passkey to the signed-in account. `prf` defaults to `public.credentials.prf`. */
-  async function register(label: string, { prf = options.prf } = {}): Promise<PrfResult> {
+  /** Prove it is still them with a passkey they have. Resolves with a confirmation to spend. */
+  function confirm(method: CredentialsSignInMethod): Promise<string> {
+    return confirmWithPasskey(deps(), { endpoint: '/api/credentials/confirm/passkey', method })
+  }
+
+  /**
+   * Add a passkey to the signed-in account. `confirmation` comes from `confirm('passkey')`
+   * or `useCredentials().confirmWithPassword('passkey', …)`; a prompt that is dismissed
+   * leaves it unspent. `prf` defaults to `public.credentials.prf`.
+   */
+  async function register(
+    label: string,
+    confirmation: string,
+    { prf = options.prf } = {},
+  ): Promise<PrfResult> {
     const account = user.value
     if (!account) throw createError({ statusCode: 401, message: 'Not signed in' })
     const result = await registerPasskey(deps(), {
       endpoint: '/api/credentials/passkeys/register',
-      user: { userName: account.email, displayName: account.name, label },
+      user: { userName: account.email, displayName: account.name, label, confirmation },
       prf,
     })
     await nuxtApp.callHook('credentials:unlock', {
@@ -135,7 +150,17 @@ export function usePasskeys() {
     await $fetch(`/api/credentials/passkeys/${encodeURIComponent(id)}`, { method: 'DELETE' })
   }
 
-  return { isSupported, canCreateAccount, device, register, signIn, createAccount, list, remove }
+  return {
+    isSupported,
+    canCreateAccount,
+    device,
+    confirm,
+    register,
+    signIn,
+    createAccount,
+    list,
+    remove,
+  }
 }
 
 /** `extension:prf` from WebAuthn's client capabilities, or null where the browser has no such list. */

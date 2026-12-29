@@ -17,6 +17,10 @@ const CREDENTIALS_ERROR_MESSAGES: Record<string, string> = {
   passkey_limit: 'Remove a passkey before adding another.',
   passkey_cancelled: 'The passkey prompt was dismissed. Try again when you are ready.',
   passkey_prf_unavailable: "This device can't be used for this account. Choose a password instead.",
+  confirm_required: "Confirm it's you again, then add it.",
+  confirm_with_credential:
+    'Confirm with your password or passkey instead. Reload this page to see how.',
+  mail_limit: 'Too many emails to this address. Wait a few minutes and try again.',
   password_exists: 'This account already has a password. Change it instead.',
   passkey_last: "This is how you sign in. Set a password first, so you aren't locked out.",
 }

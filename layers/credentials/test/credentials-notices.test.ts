@@ -6,6 +6,7 @@
 import { env } from 'cloudflare:test'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { issueConfirmation } from '../server/utils/credentials-confirm'
 import { listPasskeys } from '../server/utils/credentials-passkeys'
 import { hashNewPassword, setFirstPassword } from '../server/utils/credentials-password'
 import { addUser, db, fakeHasher, KDF, proofOf, resetCredentialTables } from './lib/fixtures'
@@ -78,12 +79,22 @@ beforeEach(async () => {
   sendEmail.mockReset().mockResolvedValue({ sent: true })
 })
 
-const addPassword = () => setPassword({ body: { ...KDF, proof: proofOf('p') } })
-const addPasskey = (id = 'pk-1') =>
+// The proof both routes ask for is credentials-confirm.test.ts's subject; here it is given.
+const confirmed = (method: 'passkey' | 'password') =>
+  issueConfirmation(db, { userId: 'u1', method })
+const addPassword = async () =>
+  setPassword({
+    body: { ...KDF, proof: proofOf('p'), confirmation: await confirmed('password') },
+  })
+const addPasskey = async (id = 'pk-1') =>
   register.onSuccess(
     {},
     {
-      user: { label: 'Call 555-0100 now', prfCapable: false },
+      user: {
+        label: 'Call 555-0100 now',
+        prfCapable: false,
+        confirmation: await confirmed('passkey'),
+      },
       credential: { id, publicKey: 'key', counter: 0, backedUp: false },
     },
   )

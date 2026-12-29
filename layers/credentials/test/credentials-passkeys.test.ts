@@ -46,7 +46,12 @@ const ORIGIN = 'https://app.example'
 const RP_ID = 'app.example'
 const REGISTER = '/api/credentials/passkeys/register'
 const SIGN_IN = '/api/auth/credentials/passkey'
-const USER = { userName: 'ada@example.com', displayName: 'Ada', label: 'MacBook' }
+const USER = {
+  userName: 'ada@example.com',
+  displayName: 'Ada',
+  label: 'MacBook',
+  confirmation: 'c',
+}
 
 type Body = Record<string, any>
 
