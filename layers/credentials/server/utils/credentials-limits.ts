@@ -26,6 +26,8 @@ export const CREDENTIALS_LIMITS = {
   passkeyManage: { name: 'credentials-passkey-manage', limit: 20, windowSeconds: 60 },
   passwordChange: { name: 'credentials-password-change', limit: 5, windowSeconds: 60 },
   unlock: { name: 'credentials-unlock', limit: 10, windowSeconds: 60 },
+  confirmPasskey: { name: 'credentials-confirm-passkey', limit: 20, windowSeconds: 60 },
+  confirmLink: { name: 'credentials-confirm-link', limit: 5, windowSeconds: 60 },
   overview: { name: 'credentials-overview', limit: 60, windowSeconds: 60 },
 } as const satisfies Record<string, CredentialsLimit>
 

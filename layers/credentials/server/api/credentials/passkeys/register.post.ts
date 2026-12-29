@@ -1,6 +1,10 @@
 // POST /api/credentials/passkeys/register — add a passkey to the signed-in
 // account, through nuxt-auth-utils' WebAuthn handler (options, then the
 // attestation). Under /api/credentials/, so the session guard has already run.
+//
+// A session is not enough: it takes a confirmation (credentials-confirm.ts). The
+// first call reads it, so nobody makes a passkey that will be refused; the second
+// spends it, once the attestation has verified.
 
 import { db } from '@nuxthub/db'
 import type { WebAuthnCredential } from '#auth-utils'
@@ -9,8 +13,16 @@ import { z } from 'zod'
 
 import { rateLimit } from '#server/utils/rate-limit'
 import { h3Event, requestEvent } from '#server/utils/request-event'
-import { credentialsPasskeyLabelSchema } from '../../../../shared/utils/credentials-schemas'
+import {
+  credentialsPasskeyLabelSchema,
+  credentialsTokenSchema,
+} from '../../../../shared/utils/credentials-schemas'
 import { requireCredentialsEnabled } from '../../../utils/credentials-config'
+import {
+  confirmationRequired,
+  hasConfirmation,
+  spendConfirmation,
+} from '../../../utils/credentials-confirm'
 import { CREDENTIALS_LIMITS } from '../../../utils/credentials-limits'
 import { notifySignInMethodAdded } from '../../../utils/credentials-mail'
 import {
@@ -27,7 +39,11 @@ const userSchema = z.object({
   label: credentialsPasskeyLabelSchema,
   /** What the browser saw the authenticator report. Display only. */
   prfCapable: z.boolean().default(false),
+  confirmation: credentialsTokenSchema.optional(),
 })
+
+/** What the wrapper reads before the handler does. */
+const confirmationSchema = z.object({ user: userSchema.pick({ confirmation: true }) })
 
 const register = defineWebAuthnRegisterEventHandler<z.infer<typeof userSchema>>({
   // The handler takes the account from the request body; the session decides.
@@ -66,6 +82,8 @@ const register = defineWebAuthnRegisterEventHandler<z.infer<typeof userSchema>>(
   },
   async onSuccess(event, { user, credential }) {
     const session = await requireUserSession(event)
+    const scope = { userId: session.user.id, method: 'passkey' } as const
+    if (!(await spendConfirmation(db, scope, user.confirmation))) throw confirmationRequired()
     const saved = await savePasskey(db, session.user.id, credential, {
       name: user.label,
       prfCapable: user.prfCapable,
@@ -85,5 +103,9 @@ const register = defineWebAuthnRegisterEventHandler<z.infer<typeof userSchema>>(
 export default defineEventHandler(async (event) => {
   requireCredentialsEnabled(event)
   await rateLimit(event, CREDENTIALS_LIMITS.passkeyRegister)
+  const { user } = await requireUserSession(event)
+  const body = await readValidatedBody(event, confirmationSchema.parse)
+  const scope = { userId: user.id, method: 'passkey' } as const
+  if (!(await hasConfirmation(db, scope, body.user.confirmation))) throw confirmationRequired()
   return register(requestEvent(event))
 })
