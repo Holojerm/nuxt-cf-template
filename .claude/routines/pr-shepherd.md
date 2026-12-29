@@ -46,6 +46,8 @@ writes code and never merges.
    - a draft: a draft is how a session holds a PR;
    - a PR labelled `needs-owner`: the owner decides those. The one exception is an
      ops-triage scope hold, which step 3 re-checks;
+   - a PR labelled `from-feedback` without `owner-approved`: it waits for the owner, and
+     Mergify refuses it on purpose (`_shared.md` › Work that starts from feedback);
    - a Dependabot PR (`dependency-merge.md` owns it) and a `mergify/merge-queue/*` branch
      (the queue's own);
    - a PR whose head commit or last comment is under 30 minutes old: someone is working on it.
@@ -136,6 +138,7 @@ writes code and never merges.
 - The only commits you may push are the empty `ci: re-run checks` commit, once per failing
   head, and the empty `ci: requeue` commit, once per dequeue, each to a PR's own branch. No
   file changes, no rebases, no force-pushes, nothing on `main`, and never a bot command.
+- Never add `owner-approved` to anything, and never remove `from-feedback`.
 - One retry per failing head and one requeue per dequeue. A second failure is the owner's.
 - Never queue a Dependabot PR, and never queue an `ops-triage:` PR except by step 3's label
   on a scope hold the table now covers. Their routines decide the rest.

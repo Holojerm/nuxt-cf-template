@@ -122,5 +122,8 @@ for nothing.
    tier-2 "never" column names and adds no migration, dependency, or CI or config change.
    Otherwise leave it a draft and say in the PR which of those failed. A ready PR merges
    itself through the queue.
+   An item whose title or note names an issue labelled `from-feedback`, or quotes a feedback
+   row, stays a draft and carries the label, whatever the tier: ranking an item approves
+   building it, not merging what came out (`_shared.md` › Work that starts from feedback).
 10. One item per run, then stop. Journal the run per `_shared.md`: the item's title and
     itemId, the PR, the claim's status, and ready or draft.

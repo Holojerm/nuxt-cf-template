@@ -13,8 +13,8 @@ enabled: false
 ## Purpose
 
 Work the triaged bug queue: one well-tested fix PR per run, highest severity first. With a
-tier-2 grant the PR merges itself through the merge queue once its checks pass. Without one it
-is a draft the owner readies.
+tier-2 grant the PR merges itself through the merge queue once its checks pass. Without one, or
+when the bug came from in-app feedback, it is a draft the owner readies.
 
 ## Instructions
 
@@ -42,7 +42,10 @@ is a draft the owner readies.
    ready for review only when `routines.config.md` › Autonomy grants lists `bug-fix` at tier 2,
    the fix has a regression test that failed before it, and the diff touches nothing the
    tier-2 "never" column names and adds no migration, dependency, or CI or config change.
-   Otherwise open it as a draft and say which of those failed. Comment on
+   Otherwise open it as a draft and say which of those failed.
+   An issue labelled `from-feedback`, or one whose text quotes a feedback row without the
+   label, always gets a draft that carries the label: follow `_shared.md` › Work that starts
+   from feedback. Comment on
    the issue with the PR link. **Never push to `main`** (`_shared.md` rule 1).
 5. One PR per run. If the fix balloons beyond ~300 changed lines or requires a design decision,
    stop, comment your findings on the issue, label it `needs-owner`, and journal the escalation.
