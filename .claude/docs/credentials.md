@@ -113,7 +113,7 @@ A stolen session must not be enough to add a passkey or a first password: either
 - **Why only for those accounts.** Whoever has a password or a passkey proves that. Someone who has lost theirs uses the password reset, which ends every other session. A link asked for before the account gained a credential stops working.
 - **Sign-up and reset are unchanged.** `verify`, `verify-passkey` and `reset/confirm` run on a mailed token, which is a fresh proof already.
 - **Removing a passkey** takes the session only. An account left with neither is back to the mailed link, never to nothing.
-- **Not covered: linking an OAuth account** (`server/api/account/identities/link.post.ts`), which is core's and still takes the session only.
+- **Not covered: linking an OAuth account** from the account page, where the app has OAuth. That is core's, and it still takes the session only.
 
 ```ts
 const confirmation = await useCredentials().confirmWithPassword('passkey', password)
