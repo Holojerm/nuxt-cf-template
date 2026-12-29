@@ -171,6 +171,10 @@ conversion rate, so its bets are channel bets: which source sends people at all.
      bounds and caps of the operator grant.
    - With a tier-2 grant in `routines.config.md`, or on an operator repo, merge your own PR once
      CI is green. Otherwise leave it open for the owner.
+   - A bet or groundwork that came from a feedback row (a churn reason included) or an issue
+     labelled `from-feedback` carries that label on its issue and its PR, and the PR stays a
+     draft for the owner on every repo, operator or not (`_shared.md` › Work that starts from
+     feedback). Its run starts once he has merged it.
 5. **Journal** per `_shared.md`. List each bet as a line with its type, issue, PR, and decision
    metric, each judged bet with its verdict, and each open idea with its outcome.
 
