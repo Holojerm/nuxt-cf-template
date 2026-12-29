@@ -55,6 +55,8 @@ a report the owner can read in two minutes and issues the backlog can act on.
    (`_shared.md` › Growth ideas). Too few signups for an experiment is not a reason to
    recommend nothing: look for channel ideas (a source never tried, a page that is found but
    linked from nowhere, a directory the product is missing from).
+   An issue that rests on feedback rows (churn reasons, unanswered feedback) also carries
+   `from-feedback` (`_shared.md` › Work that starts from feedback).
 5. **Experiments: propose, never run.** Where a recommendation is a genuine coin-flip —
    pricing layout, onboarding order, copy on the paid CTA — write it up as an experiment
    proposal in the report and file it as a growth idea: the hypothesis, the

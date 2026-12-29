@@ -36,6 +36,14 @@ merge_queue:
 # A label is the gate for the last two, and anyone with triage access can set it: the
 # owner, a collaborator, or any routine or session using the owner's token. The file
 # conditions are what hold when it is set by mistake.
+#
+# One kind of PR waits for the owner whoever opened it and however it is queued: one labelled
+# from-feedback, meaning it started from text anyone can post in the app without signing in.
+# That hold is in queue_conditions, not here, because a queue command skips the conditions
+# below but never those. The PR enters only with owner-approved beside the label, and leaves
+# the queue if from-feedback is added or owner-approved removed while it waits. Mergify
+# cannot see who set a label: routines are forbidden to set owner-approved
+# (_shared.md > Work that starts from feedback).
 merge_protections_settings:
   auto_merge_conditions:
     - or:
@@ -63,6 +71,9 @@ queue_rules:
     queue_conditions:
       - base = main
       - -draft
+      - or:
+          - '-label = from-feedback'
+          - 'label = owner-approved'
     # Two-step CI: the browser workflows skip their Playwright steps on a PR and run
     # them on the queue's drafts. Merge conditions that differ from the queue
     # conditions are what tell Mergify this queue is two-step, which turns off
