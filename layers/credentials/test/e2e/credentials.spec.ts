@@ -171,12 +171,12 @@ test('sign up by mail, sign in, passkey with PRF, change and reset the password'
   // The session is not enough: the password is asked for, and a wrong one adds nothing.
   await page.getByLabel('Name for the new passkey').fill('Virtual key')
   await page.getByLabel('Your password').fill('not-the-password')
-  await page.getByRole('button', { name: 'Add a passkey' }).click()
+  await page.getByRole('button', { name: 'Add a passkey', exact: true }).click()
   await expect(page.getByText("That isn't your current password.")).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText('No passkeys yet.')).toBeVisible()
 
   await page.getByLabel('Your password').fill(first)
-  await page.getByRole('button', { name: 'Add a passkey' }).click()
+  await page.getByRole('button', { name: 'Add a passkey', exact: true }).click()
   await expect(page.getByText('Virtual key')).toBeVisible({ timeout: 30_000 })
   const registered = await unlock(page, 'passkey-register')
   expect(registered).toMatchObject({
@@ -262,7 +262,7 @@ test('sign up with a passkey and no password, then add one from the security pag
   await open(page, '/settings/security')
   await expect(page.getByText('This account has no password yet.')).toBeVisible()
   await page.getByLabel('New password').fill(password)
-  await page.getByRole('button', { name: 'Set a password' }).click()
+  await page.getByRole('button', { name: 'Set a password', exact: true }).click()
   const set = await unlock(page, 'password-set')
   expect(set.unlockKey).toMatch(/^[0-9a-f]{64}$/)
   await expect(page.getByLabel('Current password')).toBeVisible()
@@ -292,8 +292,8 @@ test('an account with neither confirms by mail, then adds its first passkey', as
   await addVirtualAuthenticator(page)
 
   await open(page, '/settings/security')
-  await expect(page.getByRole('button', { name: 'Add a passkey' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Set a password' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add a passkey', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Set a password', exact: true })).toHaveCount(0)
   const violations = await scanPage(page)
   expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
 
@@ -305,7 +305,7 @@ test('an account with neither confirms by mail, then adds its first passkey', as
   await page.goto('/')
   await open(page, link)
   await page.getByLabel('Name for the new passkey').fill('First key')
-  await page.getByRole('button', { name: 'Add a passkey' }).click()
+  await page.getByRole('button', { name: 'Add a passkey', exact: true }).click()
   await expect(page.getByText('First key')).toBeVisible({ timeout: 30_000 })
   expect((await unlock(page, 'passkey-register')).prfStatus).toBe('provided')
 })
