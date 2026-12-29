@@ -71,6 +71,7 @@ describe('the auth middleware', () => {
   let middleware: Handler
   let session: { user?: { id: string }; issuedAt?: number } = {}
   const checkSession = vi.fn(async () => ({ valid: true, role: 'user' }))
+  const limitSignedIn = vi.fn(async (_event: unknown, _userId: string) => {})
 
   const send = (req: Request) => {
     const { pathname, search } = new URL(req.url)
@@ -83,6 +84,7 @@ describe('the auth middleware', () => {
       Object.assign(new Error(input.message), input),
     )
     vi.stubGlobal('rateLimit', async () => {})
+    vi.stubGlobal('limitSignedIn', limitSignedIn)
     vi.stubGlobal('NATIVE_LIMITER', { limit: 30, windowSeconds: 60 })
     vi.stubGlobal('getUserSession', async () => session)
     vi.stubGlobal('clearUserSession', async () => {})
@@ -105,6 +107,7 @@ describe('the auth middleware', () => {
   beforeEach(() => {
     session = { user: { id: 'u1' }, issuedAt: 1 }
     checkSession.mockClear()
+    limitSignedIn.mockReset()
     vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
 
@@ -138,4 +141,19 @@ describe('the auth middleware', () => {
   it('lets a signed-in native client write', async () => {
     await expect(send(request('POST'))).resolves.toBeUndefined()
   })
+
+  it('counts a gated call against the account, and stops at its refusal', async () => {
+    await send(request('GET'))
+    expect(limitSignedIn).toHaveBeenCalledWith(expect.anything(), 'u1')
+    limitSignedIn.mockRejectedValueOnce(Object.assign(new Error('limited'), { statusCode: 429 }))
+    await expect(send(request('GET'))).rejects.toMatchObject({ statusCode: 429 })
+  })
+
+  it.each(['/api/_auth/session', '/api/_nuxt_icon/lucide.json', '/api/auth/providers'])(
+    'never counts the public route %s',
+    async (path) => {
+      await send(request('GET', {}, path))
+      expect(limitSignedIn).not.toHaveBeenCalled()
+    },
+  )
 })

@@ -287,7 +287,8 @@ then its own gate: `requireAccess()` (billing registers `requireSubscription` be
 `rateLimit(event, { name, limit, windowSeconds })` counts every call in D1 and, for
 a call site whose numbers match it, asks Cloudflare's **native Rate Limiting
 binding** first. Applied to the whole `/api/auth/` surface in
-`server/middleware/auth.ts` and per-user on connect-code minting.
+`server/middleware/auth.ts` and per-user on connect-code minting. The same middleware caps
+the gated calls one account makes (below).
 
 - **The count is exact.** One row per caller, endpoint and window in `rate_limits`,
   moved by a single `INSERT … ON CONFLICT DO UPDATE … RETURNING count`
@@ -308,6 +309,12 @@ binding** first. Applied to the whole `/api/auth/` surface in
   Two bindings with the same budget are refused. A fork's named budgets
   (`const INGEST_LIMITER = { name, limit, windowSeconds }`, passed straight to `rateLimit()`
   like `UNSUBSCRIBE_LIMITER`) belong in a file of the fork's own, not in `rate-limit.ts`.
+- **Every call that needs a session is counted per account**: 1,500 in 10 minutes
+  (`SIGNED_IN_LIMITER`, `server/utils/signed-in-limit.ts`), so a stolen cookie cannot copy an
+  account at full speed from changing addresses. Public routes are not counted. A refusal
+  spools a `signed_in_rate_limited` ops event, which fleet turns into a finding. The MCP worker
+  does the same per grant's account: 600 calls in 10 minutes, `mcp_rate_limited`
+  (`mcp/src/rate-limit.ts`). A route with its own bearer (a phone app's) calls `rateLimit()` itself.
 - **`/ingest/**`** (the PostHog relay) can be rate-limited: off by default, because the count
   costs a D1 write per relayed request. `configureIngestRelay({ rateLimit: true })` turns on
   300 requests per 120s per caller, keyed by a salted hash. An app that needs other

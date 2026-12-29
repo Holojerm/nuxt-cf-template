@@ -1,6 +1,7 @@
 // Server middleware — runs on every request: throttle the sign-in surface,
 // refuse a signed-in write another origin sent and a session its account has
-// revoked, then require a session under /api/ unless the route is public.
+// revoked, then require a session under /api/ unless the route is public, and
+// cap how many gated calls one account makes.
 
 export default defineEventHandler(async (event) => {
   // Public-route rules match the bare path.
@@ -76,5 +77,8 @@ export default defineEventHandler(async (event) => {
         message: 'Unauthorized',
       })
     }
+    // Only gated calls: refusing a public one (the session endpoint, icons) would
+    // sign the browser out or break its page.
+    await limitSignedIn(event, gateSession.user.id)
   }
 })
