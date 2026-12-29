@@ -183,8 +183,9 @@ export function resolveLinks(ctx: ListingContext) {
     website,
     docs: links.docs,
     support: links.support,
-    privacy: links.privacy || `${website}/privacy`,
-    terms: links.terms || `${website}/terms`,
+    // From the origin, so a tracking query on the website link doesn't end up in front of the path.
+    privacy: links.privacy || `${new URL(website).origin}/privacy`,
+    terms: links.terms || `${new URL(website).origin}/terms`,
     icon: `${trimSlash(ctx.app.url)}/icon-512.png`,
   }
 }
@@ -347,6 +348,22 @@ const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/
 
 export const CHATGPT_POSITIVE_CASES = 5
 export const CHATGPT_NEGATIVE_CASES = 3
+/** The categories ChatGPT's plugin directory accepts; the listing's first category is the one it gets. */
+export const CHATGPT_CATEGORIES = [
+  'Productivity',
+  'Creativity',
+  'Developer Tools',
+  'Business & Operations',
+  'Data & Analytics',
+  'Communication',
+  'Education & Research',
+  'Security',
+  'Finance',
+  'Healthcare',
+  'Travel',
+  'Entertainment',
+  'Other',
+] as const
 
 /**
  * What each destination still needs, as a checklist.
@@ -437,19 +454,24 @@ export function readiness(ctx: ListingContext) {
       'ChatGPT wants an https page, not an address: set links.support',
     ),
     check(
-      listing.testCases.positive.length >= CHATGPT_POSITIVE_CASES,
-      `${CHATGPT_POSITIVE_CASES} positive test cases`,
+      listing.testCases.positive.length === CHATGPT_POSITIVE_CASES,
+      `exactly ${CHATGPT_POSITIVE_CASES} positive test cases`,
       `testCases.positive has ${listing.testCases.positive.length}`,
     ),
     check(
-      listing.testCases.negative.length >= CHATGPT_NEGATIVE_CASES,
-      `${CHATGPT_NEGATIVE_CASES} negative test cases`,
+      listing.testCases.negative.length === CHATGPT_NEGATIVE_CASES,
+      `exactly ${CHATGPT_NEGATIVE_CASES} negative test cases`,
       `testCases.negative has ${listing.testCases.negative.length}`,
     ),
     check(
       listing.demoRecordingUrl !== '',
       'a demo recording',
       'record the server in use and set demoRecordingUrl',
+    ),
+    check(
+      (CHATGPT_CATEGORIES as readonly string[]).includes(listing.categories[0] ?? ''),
+      'a category ChatGPT accepts',
+      `put one of ${CHATGPT_CATEGORIES.join(', ')} first in mcp/listing.json › categories`,
     ),
     check(listing.releaseNotes !== '', 'release notes', 'set releaseNotes for this version'),
     check(
