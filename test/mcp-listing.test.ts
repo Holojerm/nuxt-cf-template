@@ -283,8 +283,8 @@ describe('readiness', () => {
     expect(registry.every((item) => item.ok)).toBe(true)
     expect(claude.every((item) => item.ok)).toBe(true)
     expect(chatgpt.filter((item) => !item.ok).map((item) => item.label)).toEqual([
-      `${CHATGPT_POSITIVE_CASES} positive test cases`,
-      `${CHATGPT_NEGATIVE_CASES} negative test cases`,
+      `exactly ${CHATGPT_POSITIVE_CASES} positive test cases`,
+      `exactly ${CHATGPT_NEGATIVE_CASES} negative test cases`,
       'a demo recording',
       'release notes',
       'a reviewer sign-in',
@@ -297,6 +297,20 @@ describe('readiness', () => {
     expect(signIn(CTX)).toBe(false)
     expect(signIn(with_({ reviewAccount: 'review@notes.example, password sign-in' }))).toBe(true)
     expect(signIn(with_({ auth: 'none' }))).toBe(true)
+  })
+
+  it('wants ChatGPT’s first category to be one its directory has', () => {
+    const accepted = (categories: string[]) =>
+      readiness(with_({ categories })).chatgpt.find((i) => i.label === 'a category ChatGPT accepts')
+        ?.ok
+    expect(accepted(['Healthcare', 'Fitness'])).toBe(true)
+    expect(accepted(['Fitness', 'Healthcare'])).toBe(false)
+  })
+
+  it('links the policy pages from the origin, past a tagged website link', () => {
+    const app = { ...CTX.app, url: 'https://notes.example/?utm_source=chatgpt' }
+    const openai = buildPluginManifest({ ...CTX, app }).extensions['com.openai']
+    expect(openai.interface.privacyPolicyURL).toBe('https://notes.example/privacy')
   })
 
   it('flags prices and offers in the copy ChatGPT reviews', () => {
